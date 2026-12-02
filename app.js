@@ -1,4 +1,4 @@
-import { ACTORS, BUDGETS, GENRES, THEMES, CONTENT_TYPES, DAYS_PER_QUARTER, DAYS_PER_MARKET_MONTH, EPISODE_COUNTS, PRODUCTION_STYLES, PRODUCTION_HOOKS, ACQUISITION_GROUPS, WEEKDAYS, EVERY_DAY, LICENSE_TERMS, VIU_ORIGINALS, money, preciseMoney, quarterLabel, hourLabel, compatibility, exactKey, catalogForMonth, marketMonthForDay, rivalPremiere, currentEvent, activeBiddingEvents, isSportsActive, getActiveSportsEvents, buyoutSportsEvent, revealAuctionNow, programAtHour, episodeForBlock, broadcastNow, advanceBroadcastClock, calcFourStationShares, rivalAtHour, productionQuote, distributionQuote, sellProduction, overseasCopyrightQuote, cleanOldGameData, getSellableOverseasOriginals, sellOverseasCopyright, sellAllOldOverseasCopyrights, refreshAcquisitionMarket, purgeExpiredCatalogLicenses, surrenderCatalogLicense, getViuDramasForMarket, replyToLetter, rejectLetter, dismissLetter, holdFanMeeting, launchAudiencePoll, hoursInBlock, isDailyFormat, isOneOffEvent, clearCompletedPrograms, migrateLegacyLicenses, licensePrice, licenseExpired, isCatalogCycleComplete, catalogCycleProgress, catalogCompletedAirings, startCatalogReplay, startProgramReplay, canReplayProgram, freshnessLabel, getFreshnessFactor, isUnavailable, duplicateBooking, daysForBlock, runsOnWeekday, weekdayForDay, premiereProfile, resolvePremiere, premierePreviewQuotes, getChallengeList, rivalPersonality, rivalGrudgeOf, rivalGrudgeTier, ensureLiveDay, ensureLiveScript, liveSwapProgram, liveDayRng, newGame, produce, buyProgram, renewLicense, scheduleProgram, removeScheduledProgram, submitBid, advanceDay, advanceQuarter, BREAKING_EVENTS_POOL, getBreakingRatingMod, evaluateMonthlyRatings, evaluateAnnualAwards, dismissCeremony, dismissMonthResult, generateSuggestedTitles, getSportsConfig, sportsDurationDays, isEuropeanFootballSummerBreak, isUclMatchWeek, isPlPausedWeek, AD_CONTRACT_TEMPLATES, FACILITY_CONFIGS, signAdContract, setAdPricingStrategy, upgradeFacility, signExclusiveTalent, trainTalent, restTalent, unlockSubChannel, contractTargetDesc, SHOP_TOOLS, buyShopTool, isToolActive, getToolTimeRemaining, signArtist, renewArtistContract, getStationName, artistSignCost, artistRenewCost, DEFAULT_STUDIOS, DEFAULT_CREWS, getAllCrews, getCrewsForFormat, TARGET_AUDIENCES, PRODUCTION_STRATEGIES, PRODUCTION_STAGES, createProductionProject, reconcileProductionEvents, advanceProduction, deliverEpisode, syncProjectToLibrary, handleFilmingEventChoice, resetProjectAutoChoices, handleQualityControlDecision, setProjectQCStrategy, createSeasonOrSpinOff, cancelProductionProject, upgradeStudioFacility, checkPerformerAvailability, getFormatStages } from './engine.js?v=20261102-overseas-v6';
+import { ACTORS, BUDGETS, GENRES, THEMES, CONTENT_TYPES, DAYS_PER_QUARTER, DAYS_PER_MARKET_MONTH, EPISODE_COUNTS, PRODUCTION_STYLES, PRODUCTION_HOOKS, ACQUISITION_GROUPS, WEEKDAYS, EVERY_DAY, LICENSE_TERMS, VIU_ORIGINALS, money, preciseMoney, quarterLabel, hourLabel, compatibility, exactKey, catalogForMonth, marketMonthForDay, rivalPremiere, currentEvent, activeBiddingEvents, isSportsActive, getActiveSportsEvents, buyoutSportsEvent, revealAuctionNow, programAtHour, episodeForBlock, broadcastNow, advanceBroadcastClock, calcFourStationShares, rivalAtHour, productionQuote, distributionQuote, sellProduction, overseasCopyrightQuote, cleanOldGameData, getSellableOverseasOriginals, sellOverseasCopyright, sellAllOldOverseasCopyrights, refreshAcquisitionMarket, purgeExpiredCatalogLicenses, surrenderCatalogLicense, getViuDramasForMarket, replyToLetter, rejectLetter, dismissLetter, setAutoPrSecretary, dismissRoutineLetters, holdFanMeeting, launchAudiencePoll, hoursInBlock, isDailyFormat, isOneOffEvent, clearCompletedPrograms, migrateLegacyLicenses, licensePrice, licenseExpired, isCatalogCycleComplete, catalogCycleProgress, catalogCompletedAirings, startCatalogReplay, startProgramReplay, canReplayProgram, freshnessLabel, getFreshnessFactor, isUnavailable, duplicateBooking, daysForBlock, runsOnWeekday, weekdayForDay, premiereProfile, resolvePremiere, premierePreviewQuotes, getChallengeList, rivalPersonality, rivalGrudgeOf, rivalGrudgeTier, ensureLiveDay, ensureLiveScript, liveSwapProgram, liveDayRng, newGame, produce, buyProgram, renewLicense, scheduleProgram, removeScheduledProgram, submitBid, advanceDay, advanceQuarter, BREAKING_EVENTS_POOL, getBreakingRatingMod, evaluateMonthlyRatings, evaluateAnnualAwards, dismissCeremony, dismissMonthResult, generateSuggestedTitles, getSportsConfig, sportsDurationDays, isEuropeanFootballSummerBreak, isUclMatchWeek, isPlPausedWeek, AD_CONTRACT_TEMPLATES, FACILITY_CONFIGS, signAdContract, setAdPricingStrategy, upgradeFacility, signExclusiveTalent, trainTalent, restTalent, unlockSubChannel, contractTargetDesc, SHOP_TOOLS, buyShopTool, isToolActive, getToolTimeRemaining, signArtist, renewArtistContract, getStationName, artistSignCost, artistRenewCost, DEFAULT_STUDIOS, DEFAULT_CREWS, getAllCrews, getCrewsForFormat, TARGET_AUDIENCES, PRODUCTION_STRATEGIES, PRODUCTION_STAGES, createProductionProject, reconcileProductionEvents, advanceProduction, deliverEpisode, syncProjectToLibrary, handleFilmingEventChoice, resetProjectAutoChoices, handleQualityControlDecision, setProjectQCStrategy, createSeasonOrSpinOff, cancelProductionProject, upgradeStudioFacility, checkPerformerAvailability, getFormatStages } from './engine.js?v=20261202-mailbox-v7';
 
 const SAVE_KEY='tv-dream-studio-v1';
 function loadGame(){
@@ -2888,20 +2888,36 @@ function hourlyComparisonView() {
 
 function audienceView() {
   const letters=(state.mailbox??[]).slice(0,10),comments=(state.audienceFeed??[]).slice(0,6);
+  const autoPr = Boolean(state.autoPrSecretary);
+  const hasRoutineLetters = (state.mailbox ?? []).some(l => l.resolved || !['contract_renew', 'poach'].includes(l.type));
+  const fanMeetingWait = Math.max(0, ((state.lastFanMeetingDay ?? -999) + 20) - state.day);
   return `<div class="audience-grid">
     <section class="panel">
       <div class="section-heading"><h2>觀眾留言</h2><span>按每日播映收視生成嘅遊戲模擬評語</span></div>
       ${comments.length?comments.map(item=>`<article class="audience-item ${item.tone}"><small>第 ${item.day} 日 · 《${safe(item.title)}》</small><p>${safe(item.text)}</p></article>`).join(''):'<p class="empty">播出第一日之後，觀眾先會留言。</p>'}
     </section>
     <section class="panel">
-      <div class="section-heading"><div><h2>觀眾信箱與特別互動</h2><span>觀眾點播、狂熱粉絲與監管機構來信</span></div>${letters.some(l=>l.resolved)?`<button class="inline-link-btn" data-action="clear-resolved-letters">清理已處理信件 ✕</button>`:''}</div>
+      <div class="section-heading" style="flex-wrap:wrap;gap:8px;">
+        <div>
+          <h2>觀眾信箱與特別互動</h2>
+          <span>16 種香港電視界突發奇遇 · 動態緊貼熱播劇集與台柱</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button class="filter-chip" style="background:${autoPr?'rgba(16, 185, 129, 0.2)':'rgba(148, 163, 184, 0.12)'};color:${autoPr?'#34d399':'#cbd5e1'};border:1px solid ${autoPr?'rgba(52, 211, 153, 0.5)':'rgba(148, 163, 184, 0.3)'};font-size:0.75rem;padding:5px 10px;border-radius:6px;cursor:pointer;" data-action="toggle-auto-pr" title="開啟後由公關部自動代為處理日常觀眾來信，只保留緊急藝人續約與挖角信件">
+            ${autoPr ? '🤖 公關秘書自動處理：開啟中' : '🤖 公關秘書自動處理：關閉'}
+          </button>
+          ${hasRoutineLetters?`<button class="inline-link-btn" data-action="dismiss-routine-letters" title="清空所有一般來信，保留緊急合約與挖角信">🗑️ 清空一般來信</button>`:''}
+          ${letters.some(l=>l.resolved)?`<button class="inline-link-btn" data-action="clear-resolved-letters">清理已處理 ✕</button>`:''}
+        </div>
+      </div>
+      ${autoPr ? `<div style="background:rgba(16,185,129,0.1);border:1px solid rgba(52,211,153,0.3);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:0.8rem;color:#a7f3d0;">🤖 <strong>公關秘書運作中</strong>：日後一般觀眾來信與日常突發事件會自動代辦並攞足安全獎勵，唔會再洗版；只有「藝人續約」同「挖角警報」先會留畀你親自拍板。</div>` : ''}
       <div class="audience-campaign-box">
         <div class="campaign-card">
           <div class="campaign-info">
             <strong>🎉 舉辦全港粉絲見面會</strong>
             <small>花費 $100k · 全台熱度 +4、口碑 +2、下一套道具品質 +2、台柱人氣提升</small>
           </div>
-          <button class="campaign-btn" data-action="fan-meeting" ${state.cash<100_000?'disabled':''}>立即舉辦</button>
+          <button class="campaign-btn" data-action="fan-meeting" ${state.cash<100_000||fanMeetingWait>0?'disabled':''}>${fanMeetingWait>0?`冷卻中（尚餘 ${fanMeetingWait} 日）`:'立即舉辦'}</button>
         </div>
         <div class="campaign-card">
           <div class="campaign-info">
@@ -2914,14 +2930,15 @@ function audienceView() {
       ${letters.length?letters.map(item=>{
         const isSpecial=Boolean(item.options&&item.options.length);
         const typeLabel=item.title?`【${item.title}】`:item.type==='request'?'節目點播':item.type==='gift'?'觀眾禮物':'意見投訴';
+        const tagBadge=item.tag?`<span style="display:inline-block;font-size:0.7rem;padding:1px 7px;border-radius:999px;background:rgba(249,182,87,0.16);color:#f9b657;border:1px solid rgba(249,182,87,0.35);margin-right:6px;">${safe(item.tag)}</span>`:'';
         return `<article class="audience-item ${isSpecial?'is-special-audience':''}">
           <div class="audience-item-head">
-            <small>第 ${item.day} 日 · ${safe(typeLabel)}</small>
+            <small>${tagBadge}第 ${item.day} 日 · ${safe(typeLabel)}</small>
             ${item.resolved?`<span class="letter-done">✓ 已處理</span><button class="letter-dismiss-btn" data-action="dismiss-letter" data-id="${safe(item.id)}" title="移除紀錄">✕ 移除</button>`:''}
           </div>
           <p>${safe(item.text)}</p>
           ${item.resolved?`
-            <div class="resolved-note">${item.resolvedChoice==='rejected'?'已婉拒／忽略處理':item.resolvedChoiceLabel?`已選擇：<strong>${safe(item.resolvedChoiceLabel)}</strong>`:'已回覆觀眾'}</div>
+            <div class="resolved-note">${item.resolvedChoice==='rejected'?'已婉拒／忽略處理':item.resolvedChoiceLabel?`已選擇：<strong>${safe(item.resolvedChoiceLabel)}</strong>${item.resolvedOutcome?` — ${safe(item.resolvedOutcome)}`:''}`:'已回覆觀眾'}</div>
           `:isSpecial?`
             <div class="letter-choices-box">
               ${item.options.map(opt=>`
@@ -2930,16 +2947,16 @@ function audienceView() {
                   <small>${safe(opt.desc)}</small>
                 </button>
               `).join('')}
-              <button class="letter-reject-btn" data-action="reject-letter" data-id="${safe(item.id)}">婉拒／忽略 ✕</button>
+              <button class="letter-reject-btn" data-action="reject-letter" data-id="${safe(item.id)}">交給公關部低調處理 ✕</button>
             </div>
           `:`
             <div class="letter-action-row">
               <button class="letter-accept-btn" data-action="reply-letter" data-id="${safe(item.id)}">${item.type==='request'?'接納點播':item.type==='gift'?'收下禮物':'回覆及改善 · $50k'}</button>
-              <button class="letter-reject-btn" data-action="reject-letter" data-id="${safe(item.id)}">婉拒／忽略 ✕</button>
+              <button class="letter-reject-btn" data-action="reject-letter" data-id="${safe(item.id)}">交給公關部忽略 ✕</button>
             </div>
           `}
         </article>`;
-      }).join(''):'<p class="empty">信箱暫時冇信；繼續播映會收到觀眾回應。</p>'}
+      }).join(''):'<p class="empty">信箱清清爽爽！如已開啟公關秘書，日常來信會自動代辦。</p>'}
     </section>
   </div>`;
 }
@@ -3306,7 +3323,7 @@ function flash(message){notice=message;render();setTimeout(()=>{if(notice===mess
 // settlement will compute, so they leave the live script untouched. Any
 // other action marks the script stale and the panel recomputes it (with
 // already-aired hours pinned) the next time it is shown.
-const LIVE_UI_ACTIONS=new Set(['tab','broadcast-day','dismiss-alert','toggle-completed-expand','open-transfer','close-transfer','copy-save','reset-prompt','reset-cancel','switch-channel','schedule-day','schedule-period','select-hour','open-editor','close-editor','catalog-filter','catalog-network','catalog-available','catalog-subtab','toggle-all-viu','replay-filter','open-replay-tab','open-renew-tab','report-filter','license-term','leaderboard-month','dismiss-month-result','dismiss-ceremony','dismiss-letter','reject-letter','clear-resolved-letters','talent-filter','rivals-tab','studio-subtab','crew-format-filter','actor-filter','actor-toggle','kind','genre','theme','topic','actor','budget','episode-hours','episode-count','style','hook','pick-title','recurrence','editor-program-group','editor-program-card','apply-sports-slot','go-sports','go-schedule','schedule-new','live-swap']);
+const LIVE_UI_ACTIONS=new Set(['tab','broadcast-day','dismiss-alert','toggle-completed-expand','open-transfer','close-transfer','copy-save','reset-prompt','reset-cancel','switch-channel','schedule-day','schedule-period','select-hour','open-editor','close-editor','catalog-filter','catalog-network','catalog-available','catalog-subtab','toggle-all-viu','toggle-auto-pr','dismiss-routine-letters','replay-filter','open-replay-tab','open-renew-tab','report-filter','license-term','leaderboard-month','dismiss-month-result','dismiss-ceremony','dismiss-letter','reject-letter','clear-resolved-letters','talent-filter','rivals-tab','studio-subtab','crew-format-filter','actor-filter','actor-toggle','kind','genre','theme','topic','actor','budget','episode-hours','episode-count','style','hook','pick-title','recurrence','editor-program-group','editor-program-card','apply-sports-slot','go-sports','go-schedule','schedule-new','live-swap']);
 
 app.addEventListener('click',e=>{
   const button=e.target.closest('[data-action]');if(!button)return;
@@ -3591,10 +3608,12 @@ app.addEventListener('click',e=>{
     if(action==='pick-title'){selected.customTitle=value;render();return;}
     if(action==='produce'){const p=produce(state,selected);selected.actorIds=[];selected.customTitle='';actorPickerOpen=false;actorSearch='';resetProgramPicker();editor={start:p.kind==='night'?22:p.kind==='children'?16:20,duration:p.episodeHours,programId:p.id,days:initialDays(p),recurrence:initialRecurrence(p),allowRepeat:false};tab='schedule';editorOpen=true;resetScroll=true;flash(`《${p.title}》拍好咗，揀時段播出。`);}
     if(action==='sell'||action==='sell-exclusive'){const deal=sellProduction(state,button.dataset.id,button.dataset.rival,action==='sell-exclusive');flash(`《${deal.title}》${deal.exclusive?'獨家賣斷':'聯播授權'}成交，進帳 ${preciseMoney(deal.amount)}。`);}
-    if(action==='reply-letter'){const letter=replyToLetter(state,button.dataset.id);flash(letter.type==='request'?'已接納節目點播，去製作頁拍攝。':letter.type==='gift'?'已收下道具，下一套節目品質提升。':'已回覆觀眾意見，口碑提升。');}
-    if(action==='reply-letter-choice'){const letter=replyToLetter(state,button.dataset.id,button.dataset.choice);flash(`已處理觀眾特殊互動：${letter.resolvedChoiceLabel||'已落實決策'}`);}
-    if(action==='reject-letter'){rejectLetter(state,button.dataset.id);flash('已婉拒／忽略該封觀眾來信。');}
+    if(action==='reply-letter'){const letter=replyToLetter(state,button.dataset.id);flash(letter.resolvedOutcome || (letter.type==='request'?'已接納節目點播，去製作頁拍攝。':letter.type==='gift'?'已收下道具，下一套節目品質提升。':'已回覆觀眾意見，口碑提升。'));}
+    if(action==='reply-letter-choice'){const letter=replyToLetter(state,button.dataset.id,button.dataset.choice);flash(letter.resolvedOutcome || `已處理觀眾特殊互動：${letter.resolvedChoiceLabel||'已落實決策'}`);}
+    if(action==='reject-letter'){rejectLetter(state,button.dataset.id);flash('已交由公關部低調處理。');}
     if(action==='dismiss-letter'){dismissLetter(state,button.dataset.id);flash('已移除來信紀錄。');}
+    if(action==='toggle-auto-pr'){const enabled=setAutoPrSecretary(state,!state.autoPrSecretary);flash(enabled?'已開啟公關秘書自動處理（緊急合約與挖角仍會保留）。':'已關閉公關秘書自動處理。');return;}
+    if(action==='dismiss-routine-letters'){const res=dismissRoutineLetters(state);flash(res.dismissedCount?`已交由公關部清空 ${res.dismissedCount} 封一般來信（緊急合約信件已保留）。`:'信箱已經冇一般來信需要清理。');return;}
     if(action==='clear-resolved-letters'){state.mailbox=(state.mailbox??[]).filter(l=>!l.resolved);flash('已清理所有已處理信件。');}
     if(action==='fan-meeting'){holdFanMeeting(state);flash('全港粉絲見面會圓滿成功！熱度與口碑雙收。');}
     if(action==='poll-audience'){const poll=launchAudiencePoll(state);flash(`公投揭曉！觀眾最敲碗「${poll.topic}」，開拍將獲首播加成！`);}

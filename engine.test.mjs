@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame, advanceDay, advanceQuarter, resolvePremiere, broadcastNow, advanceBroadcastClock, calcFourStationShares, clearCompletedPrograms, produce, productionQuote, scheduleProgram, programAtHour, buyProgram, renewLicense, licenseExpired, isCatalogCycleComplete, catalogCycleProgress, catalogCompletedAirings, startCatalogReplay, startProgramReplay, canReplayProgram, getFreshnessFactor, freshnessLabel, migrateLegacyLicenses, catalogForQuarter, catalogForMonth, marketMonthForDay, weekdayForDay, isSportsActive, rivalAtHour, rivalPremiere, distributionQuote, sellProduction, overseasCopyrightQuote, cleanOldGameData, getSellableOverseasOriginals, sellOverseasCopyright, sellAllOldOverseasCopyrights, refreshAcquisitionMarket, purgeExpiredCatalogLicenses, surrenderCatalogLicense, getViuDramasForMarket, replyToLetter, rejectLetter, dismissLetter, holdFanMeeting, launchAudiencePoll, activeBiddingEvents, submitBid, generateSuggestedTitles, EPISODE_COUNTS, VIU_ORIGINALS, episodeForBlock, removeScheduledProgram, BREAKING_EVENTS_POOL, getBreakingRatingMod, evaluateMonthlyRatings, evaluateAnnualAwards, dismissCeremony, dismissMonthResult, ACTORS, refreshMarketRivalBuys, ACQUISITION_GROUPS, getSportsConfig, isEuropeanFootballSummerBreak, isUclMatchWeek, isPlPausedWeek, sportsDurationDays, money, resolveAuction, runsOnWeekday, daysForBlock, isDailyFormat, isOneOffEvent, getActiveSportsEvents, buyoutSportsEvent, revealAuctionNow, AD_CONTRACT_TEMPLATES, FACILITY_CONFIGS, signAdContract, setAdPricingStrategy, upgradeFacility, signExclusiveTalent, trainTalent, restTalent, unlockSubChannel, SHOP_TOOLS, buyShopTool, isToolActive, getToolTimeRemaining, signArtist, renewArtistContract, getStationName, artistSignCost, artistRenewCost, ARTIST_CONTRACT_DAYS, checkCompetitorArtistSignings, createProductionProject, reconcileProductionEvents, advanceProduction, deliverEpisode, syncProjectToLibrary, handleFilmingEventChoice, resetProjectAutoChoices, handleQualityControlDecision, setProjectQCStrategy, createSeasonOrSpinOff, cancelProductionProject, upgradeStudioFacility, checkPerformerAvailability, getFormatStages, DEFAULT_STUDIOS, DEFAULT_CREWS, getAllCrews, getCrewsForFormat, PRODUCTION_STRATEGIES, TARGET_AUDIENCES, FILMING_EVENTS_POOL, getChallengeList, evaluateChallenges, premierePreviewQuotes, evaluateTalentStoryEvent, rivalGrudgeOf, playerStrongestDaypart, createSeededRng, ensureLiveDay, ensureLiveScript, liveSwapProgram, liveDayRng, liveCurrentHour} from './engine.js';
+import {newGame, advanceDay, advanceQuarter, resolvePremiere, broadcastNow, advanceBroadcastClock, calcFourStationShares, clearCompletedPrograms, produce, productionQuote, scheduleProgram, programAtHour, buyProgram, renewLicense, licenseExpired, isCatalogCycleComplete, catalogCycleProgress, catalogCompletedAirings, startCatalogReplay, startProgramReplay, canReplayProgram, getFreshnessFactor, freshnessLabel, migrateLegacyLicenses, catalogForQuarter, catalogForMonth, marketMonthForDay, weekdayForDay, isSportsActive, rivalAtHour, rivalPremiere, distributionQuote, sellProduction, overseasCopyrightQuote, cleanOldGameData, getSellableOverseasOriginals, sellOverseasCopyright, sellAllOldOverseasCopyrights, refreshAcquisitionMarket, purgeExpiredCatalogLicenses, surrenderCatalogLicense, getViuDramasForMarket, replyToLetter, rejectLetter, dismissLetter, setAutoPrSecretary, dismissRoutineLetters, generateDynamicSpecialEvent, SPECIAL_EVENT_TYPES, holdFanMeeting, launchAudiencePoll, activeBiddingEvents, submitBid, generateSuggestedTitles, EPISODE_COUNTS, VIU_ORIGINALS, episodeForBlock, removeScheduledProgram, BREAKING_EVENTS_POOL, getBreakingRatingMod, evaluateMonthlyRatings, evaluateAnnualAwards, dismissCeremony, dismissMonthResult, ACTORS, refreshMarketRivalBuys, ACQUISITION_GROUPS, getSportsConfig, isEuropeanFootballSummerBreak, isUclMatchWeek, isPlPausedWeek, sportsDurationDays, money, resolveAuction, runsOnWeekday, daysForBlock, isDailyFormat, isOneOffEvent, getActiveSportsEvents, buyoutSportsEvent, revealAuctionNow, AD_CONTRACT_TEMPLATES, FACILITY_CONFIGS, signAdContract, setAdPricingStrategy, upgradeFacility, signExclusiveTalent, trainTalent, restTalent, unlockSubChannel, SHOP_TOOLS, buyShopTool, isToolActive, getToolTimeRemaining, signArtist, renewArtistContract, getStationName, artistSignCost, artistRenewCost, ARTIST_CONTRACT_DAYS, checkCompetitorArtistSignings, createProductionProject, reconcileProductionEvents, advanceProduction, deliverEpisode, syncProjectToLibrary, handleFilmingEventChoice, resetProjectAutoChoices, handleQualityControlDecision, setProjectQCStrategy, createSeasonOrSpinOff, cancelProductionProject, upgradeStudioFacility, checkPerformerAvailability, getFormatStages, DEFAULT_STUDIOS, DEFAULT_CREWS, getAllCrews, getCrewsForFormat, PRODUCTION_STRATEGIES, TARGET_AUDIENCES, FILMING_EVENTS_POOL, getChallengeList, evaluateChallenges, premierePreviewQuotes, evaluateTalentStoryEvent, rivalGrudgeOf, playerStrongestDaypart, createSeededRng, ensureLiveDay, ensureLiveScript, liveSwapProgram, liveDayRng, liveCurrentHour} from './engine.js';
 
 test('cash permits more than three productions and an optional filming hook changes the quote', () => {
   const state=newGame(),base=productionQuote(state,{kind:'finance',topic:'開市',budgetId:'lean'});
@@ -2897,4 +2897,54 @@ test('getViuDramasForMarket rotates 6 ViuTV dramas per month/refresh and priorit
   assert.equal(unownedPicks.length, 6);
   assert.ok(!unownedPicks.some(d => d.title === firstDrama.title), 'Should prioritize unowned ViuTV dramas');
 });
+
+test('dynamic special audience events rotate without repeating, support gambles & program boosts, and respect auto PR secretary', () => {
+  const state = newGame();
+  const rng = createSeededRng(4242);
+  const topShow = state.library[0];
+  const details = [{ programId: topShow.id, title: topShow.title, rating: 78, special: false }];
+
+  // Generate 12 consecutive events: none should repeat within the 12-event window
+  const seenTypes = [];
+  for (let i = 1; i <= 12; i++) {
+    const ev = generateDynamicSpecialEvent(state, 12 * i, details, rng);
+    assert.ok(ev.title && ev.text && ev.tag && ev.options.length >= 2);
+    seenTypes.push(ev.type);
+  }
+  assert.equal(new Set(seenTypes).size, 12, '12 consecutive special events must all be unique');
+  assert.equal(SPECIAL_EVENT_TYPES.length, 16);
+
+  // Test gamble choice win + program rating/buzz boost
+  const memeEv = generateDynamicSpecialEvent(state, 6, details, () => 0.2);
+  assert.equal(memeEv.type, 'meme');
+  state.mailbox.unshift(memeEv);
+  const ratingBefore = topShow.rating;
+  const buzzBefore = topShow.buzz;
+  replyToLetter(state, memeEv.id, 'livestream_gamble', () => 0.1); // win (< 0.7)
+  assert.equal(memeEv.resolved, true);
+  assert.equal(memeEv.gambleWon, true);
+  assert.ok(memeEv.resolvedOutcome && memeEv.resolvedChoiceLabel);
+  assert.equal(topShow.rating, Math.min(100, ratingBefore + 3));
+  assert.equal(topShow.buzz, Math.min(400, buzzBefore + 20));
+
+  // Test Auto PR Secretary & dismissRoutineLetters preserve urgent contract/poach letters
+  state.mailbox = [
+    { id: 'urgent-renew', day: 20, type: 'contract_renew', title: '藝人續約', resolved: false },
+    { id: 'urgent-poach', day: 20, type: 'poach', title: '挖角警報', resolved: false },
+    { id: 'routine-1', day: 18, type: 'gift', text: '道具', resolved: false },
+    { id: 'routine-2', day: 12, type: 'meme', title: 'Meme', resolved: false }
+  ];
+  const dismissRes = dismissRoutineLetters(state);
+  assert.equal(dismissRes.dismissedCount, 2);
+  assert.equal(state.mailbox.length, 2);
+  assert.ok(state.mailbox.every(l => l.type === 'contract_renew' || l.type === 'poach'));
+
+  // When autoPrSecretary is enabled, day 12 special event & day 18 routine letter do not clutter mailbox
+  setAutoPrSecretary(state, true);
+  assert.equal(state.autoPrSecretary, true);
+  state.day = 12;
+  advanceDay(state, () => 0.5);
+  assert.ok(!state.mailbox.some(l => l.id === 'letter-12'), 'Auto PR secretary should handle day 12 event automatically');
+});
+
 

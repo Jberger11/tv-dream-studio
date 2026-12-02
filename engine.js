@@ -3762,6 +3762,8 @@ export function migrateLegacyLicenses(state) {
   state.mailbox??=[];
   state.audienceBrief??=null;
   state.giftBoost??=0;
+  state.autoPrSecretary??=false;
+  state.seenSpecialEvents??=[];
   state.pendingPremieres??=[];
   state.premiereHistory??=[];
   state.broadcastReports??=[];
@@ -3982,7 +3984,45 @@ export function resolvePremiere(state,choice){
   note(state,`《${program.title}》首播後選擇${choice==='spotlight'?'加碼宣傳':choice==='improve'?'改善內容':'維持節奏'}；預測收視現為 ${program.rating}。`,'good');
   return settled;
 }
-export function replyToLetter(state,id,choiceId=null) {
+function applyLetterEffects(state, effects) {
+  if (!effects) return;
+  if (effects.cash) state.cash += effects.cash;
+  if (effects.reputation) state.reputation = clamp(state.reputation + effects.reputation, 0, 100);
+  if (effects.fans) state.fans = clamp(state.fans + effects.fans, 0, 100);
+  if (effects.audienceBrief) state.audienceBrief = effects.audienceBrief;
+  if (effects.giftBoost) state.giftBoost = (state.giftBoost ?? 0) + effects.giftBoost;
+  if (effects.programId) {
+    const prog = (state.library ?? []).find(p => p.id === effects.programId);
+    if (prog) {
+      if (effects.programRating) prog.rating = clamp((prog.rating ?? 50) + effects.programRating, 1, 100);
+      if (effects.programBuzz) prog.buzz = clamp((prog.buzz ?? 30) + effects.programBuzz, 0, 400);
+      if (effects.programFreshness) prog.freshness = clamp((prog.freshness ?? 100) + effects.programFreshness, 10, prog.maxFreshness ?? 100);
+    }
+  }
+  if (effects.actorId && state.talent?.[effects.actorId]) {
+    if (effects.fame) {
+      state.talent[effects.actorId].fame = clamp(state.talent[effects.actorId].fame + effects.fame, 15, 100);
+    }
+    if (effects.stamina) {
+      state.talent[effects.actorId].stamina = clamp((state.talent[effects.actorId].stamina ?? 100) + effects.stamina, 10, 100);
+    }
+  }
+  if (effects.renewActorId && state.talent?.[effects.renewActorId]) {
+    renewArtistContract(state, effects.renewActorId, false);
+  }
+  if (effects.retainActorId && state.talent?.[effects.retainActorId]) {
+    const retained = state.talent[effects.retainActorId];
+    retained.contractExpiresDay = (Number.isInteger(retained.contractExpiresDay) ? retained.contractExpiresDay : state.day) + 90;
+  }
+  if (effects.releaseActorId && state.talent?.[effects.releaseActorId]) {
+    const released = state.talent[effects.releaseActorId];
+    if (Number.isInteger(released.contractExpiresDay)) released.contractExpiresDay = Math.min(released.contractExpiresDay, state.day + 30);
+    const releasedActor = ACTORS.find(a => a.id === effects.releaseActorId);
+    released.fee = Math.round(((released.fee ?? releasedActor?.fee ?? 500_000) * 1.15) / 10_000) * 10_000;
+  }
+}
+
+export function replyToLetter(state,id,choiceId=null,rng=Math.random) {
   const letter=(state.mailbox??[]).find(item=>item.id===id);
   if(!letter||letter.resolved) throw Error('呢封來信已處理。');
   if(letter.options&&letter.options.length){
@@ -3990,48 +4030,496 @@ export function replyToLetter(state,id,choiceId=null) {
     const cost=choice.cost??0;
     if(cost>0&&state.cash<cost) throw Error(`需要 ${preciseMoney(cost)}，現金不足。`);
     state.cash-=cost;
-    if(choice.effects){
-      if(choice.effects.cash) state.cash+=choice.effects.cash;
-      if(choice.effects.reputation) state.reputation=clamp(state.reputation+choice.effects.reputation,0,100);
-      if(choice.effects.fans) state.fans=clamp(state.fans+choice.effects.fans,0,100);
-      if(choice.effects.audienceBrief) state.audienceBrief=choice.effects.audienceBrief;
-      if(choice.effects.giftBoost) state.giftBoost=(state.giftBoost??0)+choice.effects.giftBoost;
-      if(choice.effects.actorId&&choice.effects.fame&&state.talent[choice.effects.actorId]){
-        state.talent[choice.effects.actorId].fame=clamp(state.talent[choice.effects.actorId].fame+choice.effects.fame,15,100);
+    let feedback = choice.feedback || '已處理事件。';
+    let tone = choice.tone ?? 'good';
+    if (choice.gamble) {
+      const won = rng() < (choice.gamble.chance ?? 0.5);
+      if (won) {
+        applyLetterEffects(state, choice.gamble.winEffects);
+        feedback = choice.gamble.winFeedback || feedback;
+        tone = choice.gamble.winTone ?? 'good';
+      } else {
+        applyLetterEffects(state, choice.gamble.loseEffects);
+        feedback = choice.gamble.loseFeedback || feedback;
+        tone = choice.gamble.loseTone ?? 'bad';
       }
-      if(choice.effects.renewActorId&&state.talent[choice.effects.renewActorId]){
-        renewArtistContract(state,choice.effects.renewActorId,false);
-      }
-      if(choice.effects.retainActorId&&state.talent[choice.effects.retainActorId]){
-        const retained=state.talent[choice.effects.retainActorId];
-        retained.contractExpiresDay=(Number.isInteger(retained.contractExpiresDay)?retained.contractExpiresDay:state.day)+90;
-      }
-      if(choice.effects.releaseActorId&&state.talent[choice.effects.releaseActorId]){
-        const released=state.talent[choice.effects.releaseActorId];
-        if(Number.isInteger(released.contractExpiresDay)) released.contractExpiresDay=Math.min(released.contractExpiresDay,state.day+30);
-        const releasedActor=ACTORS.find(a=>a.id===choice.effects.releaseActorId);
-        released.fee=Math.round(((released.fee??releasedActor?.fee??500_000)*1.15)/10_000)*10_000;
-      }
+      letter.gambleWon = won;
+    } else if (choice.effects) {
+      applyLetterEffects(state, choice.effects);
     }
     letter.resolved=true;
     letter.resolvedChoice=choice.id;
-    note(state,choice.feedback,choice.tone??'good');
+    letter.resolvedChoiceLabel=choice.label;
+    letter.resolvedOutcome=feedback;
+    note(state,feedback,tone);
     return letter;
   }
   if(letter.type==='request'){
     state.audienceBrief=letter.topic;
+    letter.resolvedChoiceLabel=`接納點播「${letter.topic}」`;
+    letter.resolvedOutcome=`下一套「${letter.topic}」節目將獲首播收視加成。`;
     note(state,`答應觀眾：下一套「${letter.topic}」節目會有收視加成。`,'good');
   }else if(letter.type==='gift'){
     state.giftBoost=(state.giftBoost??0)+3;
+    letter.resolvedChoiceLabel='收下道具';
+    letter.resolvedOutcome='下一套節目品質 +3。';
     note(state,'已收下觀眾寄嚟嘅拍攝道具；下一套節目品質 +3。','good');
   }else{
     const cost=50_000;
     if(state.cash<cost) throw Error('公關回信需要 $50k，現金不足。');
     state.cash-=cost;state.reputation=clamp(state.reputation+2,0,100);
+    letter.resolvedChoiceLabel='公關回信改善';
+    letter.resolvedOutcome='花費 $50k，口碑 +2。';
     note(state,'回覆批評及改善承諾，花費 $50k，口碑 +2。','good');
   }
   letter.resolved=true;
   return letter;
+}
+
+export function setAutoPrSecretary(state, enabled) {
+  state.autoPrSecretary = Boolean(enabled);
+  note(state, state.autoPrSecretary
+    ? '【公關秘書自動處理已開啟】日後一般觀眾來信與日常互動將由公關部自動代為處理（藝人續約與挖角危機仍會保留由你親自決定）。'
+    : '【公關秘書自動處理已關閉】所有觀眾來信與突發事件將交由你親自處理。', 'neutral');
+  return state.autoPrSecretary;
+}
+
+const URGENT_LETTER_TYPES = new Set(['contract_renew', 'poach']);
+
+export function dismissRoutineLetters(state) {
+  const before = (state.mailbox ?? []).length;
+  state.mailbox = (state.mailbox ?? []).filter(l => URGENT_LETTER_TYPES.has(l.type) && !l.resolved);
+  const dismissedCount = before - state.mailbox.length;
+  if (dismissedCount > 0) {
+    note(state, `已交由公關部清空 ${dismissedCount} 封一般來信（緊急藝人合約與挖角信件已保留）。`, 'neutral');
+  }
+  return { dismissedCount };
+}
+
+export const SPECIAL_EVENT_TYPES = [
+  'meme', 'petition', 'ofca', 'sponsor', 'fan_billboard',
+  'live_gaffe', 'paparazzi', 'mystery_script', 'cha_chaan_teng',
+  'streaming_deal', 'blackout_pr', 'ost_viral', 'rival_troll',
+  'veteran_cameo', 'mall_event', 'ufo_scoop'
+];
+
+export function generateDynamicSpecialEvent(state, gameDay, details = [], rng = Math.random) {
+  const aired = (details || []).filter(d => !d.special && d.programId);
+  const sortedAired = [...aired].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+  const topAired = sortedAired[0] ?? null;
+  const flopAired = sortedAired.length > 1 ? sortedAired[sortedAired.length - 1] : topAired;
+  const fallbackProg = (state.library ?? []).find(p => p.kind === 'drama' || p.kind === 'variety') ?? (state.library ?? [])[0] ?? null;
+  const topShowTitle = topAired?.title ?? fallbackProg?.title ?? '黃金檔皇牌節目';
+  const topShowId = topAired?.programId ?? fallbackProg?.id ?? null;
+  const flopShowTitle = flopAired?.title ?? fallbackProg?.title ?? '晚間節目';
+  const flopShowId = flopAired?.programId ?? fallbackProg?.id ?? null;
+
+  const myActors = ACTORS.filter(a => state.talent?.[a.id]?.station === 'player');
+  const actorPool = myActors.length ? myActors : ACTORS.slice(0, 8);
+  const starActor = actorPool[Math.floor(rng() * actorPool.length)] ?? ACTORS[0];
+  const rivalPool = (state.rivals && state.rivals.length) ? state.rivals : [{ name: '翡翠台' }, { name: 'ViuTV' }, { name: 'HOY TV' }];
+  const rival = rivalPool[Math.floor(rng() * rivalPool.length)] ?? rivalPool[0];
+  const rivalName = rival.name || '翡翠台';
+
+  const scale = clamp(Math.round((state.cash || 5_000_000) / 18_000_000), 1, 5);
+  const sponsorCash = 1_200_000 + (scale - 1) * 450_000;
+  const streamingCash = 1_500_000 + (scale - 1) * 550_000;
+  const mallCash = 600_000 + (scale - 1) * 250_000;
+  const ostCash = 500_000 + (scale - 1) * 200_000;
+  const chaCash = 450_000 + (scale - 1) * 180_000;
+
+  state.seenSpecialEvents ??= [];
+  let sType;
+  if (gameDay === 6) {
+    sType = 'meme';
+  } else {
+    const recent = new Set(state.seenSpecialEvents.slice(-12));
+    const unseen = SPECIAL_EVENT_TYPES.filter(t => !recent.has(t));
+    const candidates = unseen.length ? unseen : SPECIAL_EVENT_TYPES;
+    sType = candidates[Math.floor(rng() * candidates.length)];
+  }
+  state.seenSpecialEvents.push(sType);
+  if (state.seenSpecialEvents.length > 16) {
+    state.seenSpecialEvents = state.seenSpecialEvents.slice(-16);
+  }
+
+  const briefs = ['商戰', '刑偵', '醫療', '科幻懸疑', '家族爭產', '真人實況騷', '懷舊香港'];
+  const pickedBrief = briefs[Math.floor(rng() * briefs.length)];
+  const id = `letter-${gameDay}`;
+
+  switch (sType) {
+    case 'meme':
+      return {
+        id, day: gameDay, type: 'meme', tag: '🔥 網絡熱話',
+        title: `連登／Threads 洗版：《${topShowTitle}》爆笑截圖變潮語`,
+        text: `網民將《${topShowTitle}》一幕表情包瘋狂二創，一夜之間成為全港最新潮語，連茶餐廳阿姐都識背！`,
+        options: [
+          {
+            id: 'humor', label: '官方小編親自落場抽水玩梗',
+            desc: `免費 · 全台熱度 +4、《${topShowTitle}》話題 +12`,
+            cost: 0, effects: { fans: 4, programId: topShowId, programBuzz: 12 },
+            feedback: `小編神回覆獲十萬讚好！《${topShowTitle}》話題暴升 +12，熱度 +4。`
+          },
+          {
+            id: 'livestream_gamble', label: '🎲 即晚捉主演開直播一齊睇 Meme（賭人氣）',
+            desc: '宣傳費 $30k · 70% 大爆收視 +3、熱度 +6；30% 直播尷尬冷場',
+            cost: 30000,
+            gamble: {
+              chance: 0.7,
+              winEffects: { fans: 6, programId: topShowId, programRating: 3, programBuzz: 20 },
+              winFeedback: `🎉 直播笑料百出！線上人數破十萬，《${topShowTitle}》收視 +3、話題 +20！`,
+              loseEffects: { reputation: -1 },
+              loseFeedback: '😅 直播間收音斷線加上冷笑話連發，網民笑完就散場（口碑 -1）。'
+            }
+          },
+          {
+            id: 'serious', label: '發正經聲明保護版權',
+            desc: '免費 · 口碑 +2', cost: 0, effects: { reputation: 2 },
+            feedback: '維持正經大台格調，口碑 +2。'
+          }
+        ], resolved: false
+      };
+
+    case 'petition':
+      return {
+        id, day: gameDay, type: 'petition', tag: '📣 劇迷應援',
+        title: `萬人聯署要求《${topShowTitle}》開拍番外篇`,
+        text: `大批死忠劇迷在電視台門口拉橫額送花牌，聯署要求為《${topShowTitle}》加碼拍番外篇同推出周邊！`,
+        options: [
+          {
+            id: 'merch', label: '順勢推出限量周邊套裝吸金',
+            desc: `即時進帳 ${money(ostCash)} · 《${topShowTitle}》話題 +10`,
+            cost: 0, effects: { cash: ostCash, programId: topShowId, programBuzz: 10 },
+            feedback: `限量周邊三小時掃清！進帳 ${money(ostCash)}，《${topShowTitle}》話題 +10。`
+          },
+          {
+            id: 'accept', label: '公開承諾籌備續篇並舉辦謝票',
+            desc: `免費 · 《${topShowTitle}》收視 +2、新鮮度 +10%、熱度 +5`,
+            cost: 0, effects: { fans: 5, programId: topShowId, programRating: 2, programFreshness: 10 },
+            feedback: `總監親口承諾添食，劇迷瘋狂打卡！《${topShowTitle}》收視 +2、新鮮度 +10%！`
+          }
+        ], resolved: false
+      };
+
+    case 'ofca':
+      return {
+        id, day: gameDay, type: 'ofca', tag: '⚠️ 危機公關',
+        title: `通訊局轉介投訴：《${topShowTitle}》對白太破格`,
+        text: `保守觀眾團體聯署投訴《${topShowTitle}》「尺度過大、挑戰道德底線」，通訊事務管理局發信要求解釋。`,
+        options: [
+          {
+            id: 'defend', label: '霸氣捍衛創作自由！硬食罰款',
+            desc: `罰款 $80k · 《${topShowTitle}》話題 +22、收視 +3、熱度 +6`,
+            cost: 80000, effects: { fans: 6, programId: topShowId, programRating: 3, programBuzz: 22 },
+            feedback: `「好劇唔怕俾人話！」網民力撐創作自由，《${topShowTitle}》收視反而飆升 +3！`
+          },
+          {
+            id: 'clean_cut', label: '幽默剪輯「合家歡潔淨版」博掌聲',
+            desc: '剪輯費 $30k · 口碑 +3、下一套節目品質 +2',
+            cost: 30000, effects: { reputation: 3, giftBoost: 2 },
+            feedback: '高情商公關化解危機，家庭觀眾同年輕人都受落！口碑 +3、下套品質 +2。'
+          }
+        ], resolved: false
+      };
+
+    case 'sponsor':
+      return {
+        id, day: gameDay, type: 'sponsor', tag: '💰 商業合作',
+        title: `隱世富豪指名巨額冠名贊助（${money(sponsorCash)}）`,
+        text: `超級富豪影迷透過私人律師聯絡我台，願意豪擲 ${money(sponsorCash)} 贊助，唯一條件係下一套自製作品要加入「${pickedBrief}」元素！`,
+        options: [
+          {
+            id: 'sign', label: `簽約收錢！鎖定「${pickedBrief}」題材`,
+            desc: `即時入帳 ${money(sponsorCash)} · 下一套「${pickedBrief}」節目獲首播加成`,
+            cost: 0, effects: { cash: sponsorCash, audienceBrief: pickedBrief },
+            feedback: `富豪支票過數！即時進帳 ${money(sponsorCash)}，已鎖定「${pickedBrief}」題材加成。`
+          },
+          {
+            id: 'decline', label: '婉拒干預，堅守編劇自主權',
+            desc: '免費 · 口碑 +3、下一套節目品質 +4',
+            cost: 0, effects: { reputation: 3, giftBoost: 4 },
+            feedback: '編劇組士氣大振！堅守創作獨立令下一套作品品質 +4、口碑 +3。'
+          }
+        ], resolved: false
+      };
+
+    case 'fan_billboard':
+      return {
+        id, day: gameDay, type: 'fan_billboard', tag: '🌟 藝人八卦',
+        title: `粉絲集資包起銅鑼灣巨幕為【${starActor.name}】應援`,
+        text: `【${starActor.name}】後援會豪擲重金租下銅鑼灣鬧市巨型 LED 螢幕，大批途人駐足影相打卡！`,
+        options: [
+          {
+            id: 'flashmob', label: `安排【${starActor.name}】突襲現場派雪糕`,
+            desc: `宣傳費 $30k · 【${starActor.name}】知名度 +4、熱度 +5`,
+            cost: 30000, effects: { fans: 5, actorId: starActor.id, fame: 4 },
+            feedback: `【${starActor.name}】驚喜現身令銅鑼灣萬人空巷！知名度 +4、全台熱度 +5。`
+          },
+          {
+            id: 'billboard_war', label: '豪氣買起隔離大廈廣告位同粉絲互動',
+            desc: `廣告費 $120k · 【${starActor.name}】知名度 +6、《${topShowTitle}》話題 +20`,
+            cost: 120000, effects: { fans: 6, actorId: starActor.id, fame: 6, programId: topShowId, programBuzz: 20 },
+            feedback: `雙巨幕隔空對話登上各大頭條！【${starActor.name}】知名度 +6，《${topShowTitle}》話題 +20！`
+          }
+        ], resolved: false
+      };
+
+    case 'live_gaffe':
+      return {
+        id, day: gameDay, type: 'live_gaffe', tag: '🎲 高風險賭局',
+        title: `直播廠突發甩轆：主持竟然講錯「歡迎收睇${rivalName}」！`,
+        text: `昨晚直播節目期間，主持一時口快講錯對台「${rivalName}」個名，全場死寂三秒，片段正於網上瘋傳！`,
+        options: [
+          {
+            id: 'self_roast', label: '🎲 剪成鬼畜精華片自嘲兼 Tag 對台（賭反轉）',
+            desc: '免費 · 65% 反敗為勝熱度 +8、話題 +25；35% 被笑足一星期（口碑 -2）',
+            cost: 0,
+            gamble: {
+              chance: 0.65,
+              winEffects: { fans: 8, programId: topShowId, programBuzz: 25, programRating: 2 },
+              winFeedback: `🔥 網民大讚「玩得起」！自嘲短片破百萬點擊，《${topShowTitle}》收視 +2、話題 +25！`,
+              loseEffects: { reputation: -2 },
+              loseFeedback: `😬 ${rivalName} 小編順勢抽水反將一軍，我台被網民笑足幾日（口碑 -2）。`
+            }
+          },
+          {
+            id: 'apology_cake', label: '派主持買蛋撻去對台門口「負荊請罪」拍片',
+            desc: '花費 $20k · 穩陣化解尷尬，口碑 +3、熱度 +3',
+            cost: 20000, effects: { reputation: 3, fans: 3 },
+            feedback: '港式幽默化解尷尬，連對台觀眾都大讚有風度！口碑 +3、熱度 +3。'
+          }
+        ], resolved: false
+      };
+
+    case 'paparazzi':
+      return {
+        id, day: gameDay, type: 'paparazzi', tag: '🌟 藝人八卦',
+        title: `狗仔隊影到【${starActor.name}】深夜現身${rivalName}高層飯局`,
+        text: `八卦週刊搶先爆料，影到【${starActor.name}】同${rivalName}監製喺中環食飯，網民瘋傳佢準備跳槽！`,
+        options: [
+          {
+            id: 'spin_news', label: '🎲 先發制人：放出「其實傾緊跨台合作」煙幕彈',
+            desc: '公關費 $40k · 70% 成功炒作知名度 +5、話題 +15；30% 被踢爆口碑 -2',
+            cost: 40000,
+            gamble: {
+              chance: 0.7,
+              winEffects: { actorId: starActor.id, fame: 5, fans: 4, programId: topShowId, programBuzz: 15 },
+              winFeedback: `🎯 完美轉移視線！全城猜測世紀聯乘，【${starActor.name}】知名度 +5、話題 +15！`,
+              loseEffects: { reputation: -2 },
+              loseFeedback: '📰 八卦雜誌貼出後續照片打臉，公關略顯尷尬（口碑 -2）。'
+            }
+          },
+          {
+            id: 'back_star', label: '高調力撐！宣佈為其量身訂造重頭劇',
+            desc: `宣傳費 $60k · 【${starActor.name}】知名度 +3、下一套作品品質 +3`,
+            cost: 60000, effects: { actorId: starActor.id, fame: 3, giftBoost: 3 },
+            feedback: `流言不攻自破！【${starActor.name}】公開表忠，下一套作品品質 +3！`
+          }
+        ], resolved: false
+      };
+
+    case 'mystery_script':
+      return {
+        id, day: gameDay, type: 'mystery_script', tag: '🎬 創作靈感',
+        title: '神秘鬼才編劇寄來《神劇劇本草稿》',
+        text: '一個自稱「九龍城寨老編劇」嘅匿名包裹寄到製作部，入面係一份結構驚為天人嘅原創分場大綱！',
+        options: [
+          {
+            id: 'buy_script', label: '重金買斷完整劇本版權',
+            desc: '花費 $150k · 下一套自製節目品質 +6、口碑 +2',
+            cost: 150000, effects: { giftBoost: 6, reputation: 2 },
+            feedback: '編劇部睇到拍案叫絕！下一套自製節目品質暴升 +6！'
+          },
+          {
+            id: 'consult', label: '邀請對方做客席故事顧問',
+            desc: '花費 $50k · 下一套自製節目品質 +3',
+            cost: 50000, effects: { giftBoost: 3 },
+            feedback: '老編劇指點迷津，下一套自製節目品質 +3。'
+          }
+        ], resolved: false
+      };
+
+    case 'cha_chaan_teng':
+      return {
+        id, day: gameDay, type: 'cha_chaan_teng', tag: '🔥 網絡熱話',
+        title: `茶餐廳商會笑言：《${topShowTitle}》太好睇搞到冇人落樓食飯`,
+        text: `全港茶餐廳聯會接受訪問時搞笑投訴，話每晚一播《${topShowTitle}》，街上即刻靜晒，連常餐都賣少三成！`,
+        options: [
+          {
+            id: 'collab_meal', label: '同全港茶記推出「追劇常餐」聯乘企劃',
+            desc: `進帳贊助 ${money(chaCash)} · 《${topShowTitle}》新鮮度 +12%、話題 +14`,
+            cost: 0, effects: { cash: chaCash, programId: topShowId, programFreshness: 12, programBuzz: 14 },
+            feedback: `「睇《${topShowTitle}》送凍檸茶」大受歡迎！進帳 ${money(chaCash)}，新鮮度 +12%！`
+          },
+          {
+            id: 'food_special', label: '派外景隊突襲茶記直播請全場食菠蘿油',
+            desc: `花費 $30k · 《${topShowTitle}》收視 +2、口碑 +3`,
+            cost: 30000, effects: { reputation: 3, fans: 4, programId: topShowId, programRating: 2 },
+            feedback: '街坊個個笑逐顏開，《${topShowTitle}》成為全港最貼地神劇！收視 +2。'.replace('${topShowTitle}', topShowTitle)
+          }
+        ], resolved: false
+      };
+
+    case 'streaming_deal':
+      return {
+        id, day: gameDay, type: 'streaming_deal', tag: '💰 商業合作',
+        title: `國際串流巨頭問價：《${topShowTitle}》海外同步點播權`,
+        text: `海外串流平台睇中我台熱播嘅《${topShowTitle}》，開出 ${money(streamingCash)} 買下東南亞及歐美非獨家點播權！`,
+        options: [
+          {
+            id: 'license_out', label: `立即簽約！將港產製作衝出國際`,
+            desc: `即時進帳 ${money(streamingCash)} · 《${topShowTitle}》話題 +15`,
+            cost: 0, effects: { cash: streamingCash, programId: topShowId, programBuzz: 15 },
+            feedback: `《${topShowTitle}》登上海外點播榜 Top 5！進帳 ${money(streamingCash)}。`
+          },
+          {
+            id: 'keep_exclusive', label: '拒絕授權，堅持電視台全港獨家播映',
+            desc: `免費 · 《${topShowTitle}》收視 +3、口碑 +2`,
+            cost: 0, effects: { reputation: 2, programId: topShowId, programRating: 3 },
+            feedback: `「想睇就要準時開電視！」獨家策略見效，《${topShowTitle}》收視 +3！`
+          }
+        ], resolved: false
+      };
+
+    case 'blackout_pr':
+      return {
+        id, day: gameDay, type: 'blackout_pr', tag: '⚠️ 危機公關',
+        title: '機房電力跳掣：黃金時段突然黑屏 30 秒！',
+        text: '將軍澳電視城變電站突然短暫跳掣，黃金檔播到最緊張一刻突然黑屏 30 秒，觀眾電話打爆熱線！',
+        options: [
+          {
+            id: 'treasure_hunt', label: '急智搞「黑屏 30 秒截圖大抽獎」化危為機',
+            desc: '獎金預算 $80k · 口碑 +4、熱度 +6',
+            cost: 80000, effects: { reputation: 4, fans: 6 },
+            feedback: '網民個個走去截圖抽獎，危機瞬間變成年底最佳 PR 案例！口碑 +4、熱度 +6。'
+          },
+          {
+            id: 'retro_card', label: '🎲 順勢放出懷舊「彩色測試卡」勾起集體回憶',
+            desc: '免費 · 60% 懷舊爆紅熱度 +7；40% 被鬧唔專業（口碑 -2）',
+            cost: 0,
+            gamble: {
+              chance: 0.6,
+              winEffects: { fans: 7, reputation: 2 },
+              winFeedback: '📺 懷舊測試卡意外戳中全港集體回憶，網民瘋狂洗版讚有心思！熱度 +7。',
+              loseEffects: { reputation: -2 },
+              loseFeedback: '😤 觀眾唔收貨，批評電視台連後備電源都冇（口碑 -2）。'
+            }
+          }
+        ], resolved: false
+      };
+
+    case 'ost_viral':
+      return {
+        id, day: gameDay, type: 'ost_viral', tag: '🔥 網絡熱話',
+        title: `《${topShowTitle}》主題曲洗腦爆紅，全港街市都在播`,
+        text: `《${topShowTitle}》主題曲紅到街知巷聞，由屋邨街市到商場電梯都在單曲循環，唱片公司主動上門傾合作！`,
+        options: [
+          {
+            id: 'release_ost', label: '順勢推出限量黑膠與數碼原聲帶',
+            desc: `進帳版稅 ${money(ostCash)} · 《${topShowTitle}》收視 +2`,
+            cost: 0, effects: { cash: ostCash, programId: topShowId, programRating: 2 },
+            feedback: `原聲帶賣斷市！進帳 ${money(ostCash)}，《${topShowTitle}》收視 +2。`
+          },
+          {
+            id: 'cover_contest', label: '免費開放伴奏搞全港翻唱二創大賽',
+            desc: `免費 · 《${topShowTitle}》話題 +20、新鮮度 +15%`,
+            cost: 0, effects: { fans: 5, programId: topShowId, programBuzz: 20, programFreshness: 15 },
+            feedback: `過千條翻唱短片洗版！《${topShowTitle}》話題 +20、新鮮度回升 +15%！`
+          }
+        ], resolved: false
+      };
+
+    case 'rival_troll':
+      return {
+        id, day: gameDay, type: 'rival_troll', tag: '⚠️ 危機公關',
+        title: `${rivalName} 疑暗中買水軍唱衰《${flopShowTitle}》`,
+        text: `公關部發現多個新開帳號在同一分鐘內集體留言踩低我台《${flopShowTitle}》，疑似係${rivalName}幕後推手！`,
+        options: [
+          {
+            id: 'expose', label: '公開截圖證據幽默反擊',
+            desc: `花費 $30k · 《${flopShowTitle}》翻身收視 +4、話題 +18`,
+            cost: 30000, effects: { fans: 5, programId: flopShowId, programRating: 4, programBuzz: 18 },
+            feedback: `網民睇穿水軍套路反撐我台！《${flopShowTitle}》絕地反擊，收視 +4！`
+          },
+          {
+            id: 'ignore_grace', label: '懶理口水戰，專心打磨下一套作品',
+            desc: '免費 · 下一套節目品質 +3、口碑 +2',
+            cost: 0, effects: { giftBoost: 3, reputation: 2 },
+            feedback: '用作品說話最有說服力！下一套作品品質 +3、口碑 +2。'
+          }
+        ], resolved: false
+      };
+
+    case 'veteran_cameo':
+      return {
+        id, day: gameDay, type: 'veteran_cameo', tag: '🎬 創作靈感',
+        title: '退休國寶級甘草演員親筆寫信自薦客串',
+        text: '一位退隱多年嘅殿堂級甘草前輩寫信讚我台有心做製作，願意友情價出山客串兼幫手帶新人！',
+        options: [
+          {
+            id: 'hire_mentor', label: `禮聘加盟並安排指導【${starActor.name}】`,
+            desc: `車馬費 $60k · 下一套作品品質 +5、【${starActor.name}】知名度 +3`,
+            cost: 60000, effects: { giftBoost: 5, actorId: starActor.id, fame: 3, reputation: 2 },
+            feedback: `老戲骨坐鎮片場氣場全開！下一套作品品質 +5，【${starActor.name}】獲益良多（知名度 +3）！`
+          },
+          {
+            id: 'tribute', label: '製作一集特別專訪致敬前輩',
+            desc: '免費 · 口碑 +4、熱度 +2',
+            cost: 0, effects: { reputation: 4, fans: 2 },
+            feedback: '專訪節目感動無數香港觀眾，口碑 +4！'
+          }
+        ], resolved: false
+      };
+
+    case 'mall_event':
+      return {
+        id, day: gameDay, type: 'mall_event', tag: '💰 商業合作',
+        title: `大型商場重金邀約【${starActor.name}】出席收視慶功商演`,
+        text: `港島大型商場出價 ${money(mallCash)} 邀請【${starActor.name}】率領劇組出席週末慶功見面會，但活動行程頗為緊密。`,
+        options: [
+          {
+            id: 'attend', label: `接下商演吸金（${money(mallCash)}）`,
+            desc: `進帳 ${money(mallCash)} · 【${starActor.name}】知名度 +3（體力 -10）`,
+            cost: 0, effects: { cash: mallCash, actorId: starActor.id, fame: 3, stamina: -10 },
+            feedback: `商場擠得水洩不通！進帳 ${money(mallCash)}，【${starActor.name}】知名度 +3。`
+          },
+          {
+            id: 'online_party', label: '改為線上直播慶功，讓藝人休息',
+            desc: `免費 · 【${starActor.name}】體力 +12、全台熱度 +4`,
+            cost: 0, effects: { fans: 4, actorId: starActor.id, stamina: 12 },
+            feedback: `貼心照顧藝人健康贏盡掌聲！【${starActor.name}】體力恢復 +12，熱度 +4。`
+          }
+        ], resolved: false
+      };
+
+    case 'ufo_scoop':
+    default:
+      return {
+        id, day: gameDay, type: 'ufo_scoop', tag: '🎲 高風險賭局',
+        title: '深夜觀眾瘋狂報料：「見到不明發光物飛過將軍澳！」',
+        text: '新聞部同靈異組同時收到過百個市民報料，仲附上高清航拍片段，問你要唔要即時切入直播追訪！',
+        options: [
+          {
+            id: 'live_scoop', label: '🎲 即時切入突發直播追訪 UFO！（高風險爆點）',
+            desc: '採訪費 $40k · 60% 全城瘋追話題 +30、收視 +4；40% 原來係航拍機（口碑 -2）',
+            cost: 40000,
+            gamble: {
+              chance: 0.6,
+              winEffects: { fans: 8, programId: topShowId, programRating: 4, programBuzz: 30 },
+              winFeedback: `🛸 獨家畫面震驚全港！《${topShowTitle}》順帶收視暴衝 +4、話題 +30！`,
+              loseEffects: { reputation: -2 },
+              loseFeedback: '🚁 追訪半小時發現原來係鄰近屋苑測試航拍機表演，網民笑爆（口碑 -2）。'
+            }
+          },
+          {
+            id: 'variety_segment', label: '交畀靈異綜藝組慢慢籌備特輯',
+            desc: '免費 · 下一套節目品質 +4、熱度 +2',
+            cost: 0, effects: { giftBoost: 4, fans: 2 },
+            feedback: '靈異組如獲至寶，整理出超精彩素材！下一套節目品質 +4。'
+          }
+        ], resolved: false
+      };
+  }
 }
 
 export function rejectLetter(state, id) {
@@ -5401,65 +5889,46 @@ export function advanceDay(state,rng=Math.random) {
     state.audienceFeed.unshift({day:gameDay,title:chosen.title,tone:positive?'good':'bad',text:(positive?praise:complaints)[gameDay%praise.length]});
     state.audienceFeed=state.audienceFeed.slice(0,24);
   }
-  if(gameDay%9===0){
-    const type=['request','gift','complaint'][Math.floor(gameDay/9)%3],topic=['旅遊','科技','深夜清談','飲食','益智遊戲','兒歌唱跳'][Math.floor(gameDay/9)%6];
-    const text=type==='request'?`希望你哋拍一套「${topic}」節目，我會叫朋友一齊睇！`:type==='gift'?'我寄咗一件舊電視道具畀片場，拍下一套節目或許啱用。':'最近有幾個時段嘅節目太重複，希望電視台聽吓觀眾意見。';
-    state.mailbox.unshift({id:`letter-${gameDay}`,day:gameDay,type,topic,text,resolved:false});
-    state.mailbox=state.mailbox.slice(0,18);
-    note(state,'觀眾信箱有新來信，請到戰報回覆。','neutral');
-  } else if (gameDay%6===0) {
-    const specialTypes=['meme','petition','ofca','sponsor','fan_billboard'];
-    const sType=specialTypes[Math.floor(gameDay/6)%specialTypes.length];
-    let letterData;
-    if (sType==='meme') {
-      letterData={
-        id:`letter-${gameDay}`,day:gameDay,type:'meme',title:'網絡爆紅迷因 Meme',
-        text:'網民將我台熱播節目的爆笑對白截圖惡搞，在社交網絡引爆轉發狂潮！',
-        options:[
-          {id:'humor',label:'官方幽默自嘲玩梗',desc:'不花錢 · 全台熱度 +4',cost:0,effects:{fans:4},feedback:'電視台小編玩梗親民幽默，網民紛紛讚好！熱度 +4。'},
-          {id:'serious',label:'發表嚴肅聲明澄清',desc:'花費 $20k · 維持正經口碑 +2',cost:20000,effects:{reputation:2},feedback:'認真澄清維護電視台嚴肅形象，口碑 +2。'}
-        ],resolved:false
-      };
-    } else if (sType==='petition') {
-      letterData={
-        id:`letter-${gameDay}`,day:gameDay,type:'petition',title:'萬人聯署支持添食',
-        text:'劇迷在網絡發起萬人聯署，甚至在電視台外送上花牌應援，強烈要求開拍續集！',
-        options:[
-          {id:'accept',label:'順應民意！公開承諾籌備續集',desc:'全台熱度 +5',cost:0,effects:{fans:5},feedback:'總監親自回應承諾籌備續集，粉絲歡聲雷動！熱度 +5。'},
-          {id:'souvenir',label:'送出特製明信片與周邊',desc:'花費 $30k · 口碑 +3、熱度 +2',cost:30000,effects:{reputation:3,fans:2},feedback:'派發周邊答謝觀眾，口碑與熱度雙收！'}
-        ],resolved:false
-      };
-    } else if (sType==='ofca') {
-      letterData={
-        id:`letter-${gameDay}`,day:gameDay,type:'ofca',title:'通訊事務管理局轉介投訴',
-        text:'保守觀眾投訴我台近期節目「內容過於大膽、對白衝擊」，通訊局發信查詢。',
-        options:[
-          {id:'defend',label:'堅守創作自由！強硬回應',desc:'罰款 $80k · 年青觀眾盛讚，熱度 +6',cost:80000,effects:{fans:6},tone:'good',feedback:'電視台霸氣捍衛創作自由，年青族群掌聲如雷！熱度 +6。'},
-          {id:'apologize',label:'公開致歉並調整時段提示',desc:'公關費 $30k · 口碑 +3，息事寧人',cost:30000,effects:{reputation:3},feedback:'圓滑處理公關危機，家庭觀眾感到安心。口碑 +3。'}
-        ],resolved:false
-      };
-    } else if (sType==='sponsor') {
-      letterData={
-        id:`letter-${gameDay}`,day:gameDay,type:'sponsor',title:'隱世富豪指名巨額贊助',
-        text:'超級富豪影迷來信提供百萬贊助，指定下套節目要有「商戰」元素！',
-        options:[
-          {id:'sign',label:'簽訂贊助意向書',desc:'即時入帳 $1,200,000 · 承諾商戰題材',cost:0,effects:{cash:1200000,audienceBrief:'商戰'},feedback:'贊助金 $1.2m 到帳！富豪期待下一套商戰大作。'},
-          {id:'decline',label:'客氣婉拒，保持創作獨立',desc:'不花錢 · 口碑 +3',cost:0,effects:{reputation:3},feedback:'堅持不接受特定私人干預，電視台公信力大增！口碑 +3。'}
-        ],resolved:false
-      };
+  if(gameDay===9 || (gameDay>9 && gameDay%18===0)){
+    const type=gameDay===9?'gift':['request','gift','complaint'][Math.floor(gameDay/18)%3];
+    const topic=['旅遊','科技','深夜清談','飲食','益智遊戲','兒歌唱跳','商戰','懸疑'][Math.floor(gameDay/9)%8];
+    const text=type==='request'
+      ?`街坊群組瘋狂討論，希望你哋開拍一套「${topic}」節目，保證晚晚全家齊人追睇！`
+      :type==='gift'
+      ?'有退休電影美術師寄咗一批珍藏復古道具畀片場，拍下一套節目肯定大派用場！'
+      :'有觀眾寫信反映某幾個時段節目節奏略顯重覆，希望電視台花少少心思調整。';
+    const routineLetter={id:`letter-${gameDay}`,day:gameDay,type,topic,text,resolved:false};
+    if (state.autoPrSecretary) {
+      if (type === 'gift') {
+        state.giftBoost = (state.giftBoost ?? 0) + 3;
+        note(state, '【公關秘書代辦】已自動收下觀眾寄來的拍攝道具（下套節目品質 +3）。', 'good');
+      } else if (type === 'request') {
+        state.audienceBrief = topic;
+        note(state, `【公關秘書代辦】已自動接納觀眾「${topic}」題材點播（下套相關作品獲加成）。`, 'good');
+      } else {
+        note(state, '【公關秘書代辦】已代為禮貌回覆觀眾意見信並歸檔。', 'neutral');
+      }
     } else {
-      letterData={
-        id:`letter-${gameDay}`,day:gameDay,type:'fan_billboard',title:'粉絲後援會包下大屏幕應援',
-        text:'人氣主演的粉絲俱樂部自資集資，在銅鑼灣鬧市買下戶外全屏廣告宣傳！',
-        options:[
-          {id:'flashmob',label:'安排主演驚喜現身打卡',desc:'宣傳費 $20k · 熱度 +5',cost:20000,effects:{fans:5},feedback:'現場引發過千人圍觀，各大媒體頭條報道！熱度 +5。'},
-          {id:'repost',label:'電視台官方專頁轉發感謝',desc:'免費 · 熱度 +2',cost:0,effects:{fans:2},feedback:'粉絲感到備受重視，紛紛留言支持電視台！熱度 +2。'}
-        ],resolved:false
-      };
+      state.mailbox.unshift(routineLetter);
+      state.mailbox=state.mailbox.slice(0,18);
+      note(state,'觀眾信箱有新來信，請到戰報回覆。','neutral');
     }
-    state.mailbox.unshift(letterData);
-    state.mailbox=state.mailbox.slice(0,18);
-    note(state,`觀眾信箱收到特殊突發事件【${letterData.title}】！`,'good');
+  } else if (gameDay===6 || (gameDay>6 && gameDay%12===0)) {
+    const letterData = generateDynamicSpecialEvent(state, gameDay, details, rng);
+    if (state.autoPrSecretary) {
+      const safeChoice = letterData.options.find(o => !o.gamble && (o.cost ?? 0) === 0) ?? letterData.options[0];
+      if (safeChoice && (safeChoice.cost ?? 0) <= state.cash && !safeChoice.gamble) {
+        state.cash -= (safeChoice.cost ?? 0);
+        applyLetterEffects(state, safeChoice.effects);
+        note(state, `【公關秘書代辦】自動處理《${letterData.title}》：${safeChoice.feedback}`, 'good');
+      } else {
+        note(state, `【公關秘書代辦】已低調歸檔《${letterData.title}》。`, 'neutral');
+      }
+    } else {
+      state.mailbox.unshift(letterData);
+      state.mailbox=state.mailbox.slice(0,18);
+      note(state,`觀眾信箱收到突發互動【${letterData.title}】！`,'good');
+    }
   }
   // Tool effects and lifecycle
   if (isToolActive(state, 'viral_pr')) buzz = Math.round(buzz * 1.20);
