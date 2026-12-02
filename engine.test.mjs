@@ -2904,15 +2904,15 @@ test('dynamic special audience events rotate without repeating, support gambles 
   const topShow = state.library[0];
   const details = [{ programId: topShow.id, title: topShow.title, rating: 78, special: false }];
 
-  // Generate 12 consecutive events: none should repeat within the 12-event window
+  // Generate 36 consecutive events: none should repeat within the 36-event window
   const seenTypes = [];
-  for (let i = 1; i <= 12; i++) {
+  for (let i = 1; i <= 36; i++) {
     const ev = generateDynamicSpecialEvent(state, 12 * i, details, rng);
     assert.ok(ev.title && ev.text && ev.tag && ev.options.length >= 2);
     seenTypes.push(ev.type);
   }
-  assert.equal(new Set(seenTypes).size, 12, '12 consecutive special events must all be unique');
-  assert.equal(SPECIAL_EVENT_TYPES.length, 16);
+  assert.equal(new Set(seenTypes).size, 36, '36 consecutive special events must all be unique');
+  assert.equal(SPECIAL_EVENT_TYPES.length, 40);
 
   // Test gamble choice win + program rating/buzz boost
   const memeEv = generateDynamicSpecialEvent(state, 6, details, () => 0.2);

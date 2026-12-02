@@ -4100,7 +4100,13 @@ export const SPECIAL_EVENT_TYPES = [
   'meme', 'petition', 'ofca', 'sponsor', 'fan_billboard',
   'live_gaffe', 'paparazzi', 'mystery_script', 'cha_chaan_teng',
   'streaming_deal', 'blackout_pr', 'ost_viral', 'rival_troll',
-  'veteran_cameo', 'mall_event', 'ufo_scoop'
+  'veteran_cameo', 'mall_event', 'ufo_scoop',
+  'typhoon_reporter', 'ting_hai_effect', 'dse_exam_quote', 'studio_ghost',
+  'subtitle_typo', 'actor_pet_viral', 'script_leak', 'overseas_diaspora',
+  'deepfake_scam', 'taxi_survey', 'canteen_auntie', 'michelin_collab',
+  'mtr_ad_takeover', 'concert_surprise', 'vhs_auction', 'rival_delay',
+  'indie_director', 'esports_crossover', 'typhoon_roof_leak', 'charity_stunt',
+  'youtube_react', 'cantonese_slang', 'retro_night', 'ad_bidding_war'
 ];
 
 export function generateDynamicSpecialEvent(state, gameDay, details = [], rng = Math.random) {
@@ -4133,14 +4139,14 @@ export function generateDynamicSpecialEvent(state, gameDay, details = [], rng = 
   if (gameDay === 6) {
     sType = 'meme';
   } else {
-    const recent = new Set(state.seenSpecialEvents.slice(-12));
+    const recent = new Set(state.seenSpecialEvents.slice(-36));
     const unseen = SPECIAL_EVENT_TYPES.filter(t => !recent.has(t));
     const candidates = unseen.length ? unseen : SPECIAL_EVENT_TYPES;
     sType = candidates[Math.floor(rng() * candidates.length)];
   }
   state.seenSpecialEvents.push(sType);
-  if (state.seenSpecialEvents.length > 16) {
-    state.seenSpecialEvents = state.seenSpecialEvents.slice(-16);
+  if (state.seenSpecialEvents.length > 40) {
+    state.seenSpecialEvents = state.seenSpecialEvents.slice(-40);
   }
 
   const briefs = ['商戰', '刑偵', '醫療', '科幻懸疑', '家族爭產', '真人實況騷', '懷舊香港'];
@@ -4488,6 +4494,534 @@ export function generateDynamicSpecialEvent(state, gameDay, details = [], rng = 
             desc: `免費 · 【${starActor.name}】體力 +12、全台熱度 +4`,
             cost: 0, effects: { fans: 4, actorId: starActor.id, stamina: 12 },
             feedback: `貼心照顧藝人健康贏盡掌聲！【${starActor.name}】體力恢復 +12，熱度 +4。`
+          }
+        ], resolved: false
+      };
+
+    case 'typhoon_reporter':
+      return {
+        id, day: gameDay, type: 'typhoon_reporter', tag: '🔥 網絡熱話',
+        title: '八號風球杏花邨直擊：記者吹到飛起仲死攬支咪！',
+        text: '超強颱風吹襲，我台新聞記者喺杏花邨海旁逆風報道，個頭盔吹走埋都面不改容，外國傳媒都轉發！',
+        options: [
+          {
+            id: 'bonus_reporter', label: '即刻公開加薪嘉許記者並開風暴特備節目',
+            desc: `獎金 $50k · 口碑 +5、熱度 +6、《${topShowTitle}》收視 +2`,
+            cost: 50000, effects: { reputation: 5, fans: 6, programId: topShowId, programRating: 2 },
+            feedback: '「專業精神！」全港市民讚爆良心電視台，口碑 +5、熱度 +6！'
+          },
+          {
+            id: 'meme_sticker', label: '順勢推出記者風中凌亂 WhatsApp 貼圖包',
+            desc: `免費 · 熱度 +5、《${topShowTitle}》話題 +18`,
+            cost: 0, effects: { fans: 5, programId: topShowId, programBuzz: 18 },
+            feedback: '全港打工仔瘋狂轉發「打風都要返工」貼圖，話題 +18！'
+          }
+        ], resolved: false
+      };
+
+    case 'ting_hai_effect':
+      return {
+        id, day: gameDay, type: 'ting_hai_effect', tag: '🎲 高風險賭局',
+        title: `股民驚呼「丁蟹效應」：《${topShowTitle}》一播恒指就跌`,
+        text: `財經討論區熱議我台每晚一播《${topShowTitle}》港股翌日就插水，股民戲稱重現「秋官效應」！`,
+        options: [
+          {
+            id: 'finance_stunt', label: '🎲 請財經名嘴上廠直播解構劇集魔咒（賭話題）',
+            desc: '製作費 $40k · 70% 全城熱議收視 +4、話題 +25；30% 俾股民鬧爆口碑 -2',
+            cost: 40000,
+            gamble: {
+              chance: 0.7,
+              winEffects: { fans: 6, programId: topShowId, programRating: 4, programBuzz: 25 },
+              winFeedback: `📈 財經界同劇迷一齊追睇！《${topShowTitle}》收視 +4、話題 +25！`,
+              loseEffects: { reputation: -2 },
+              loseFeedback: '📉 翌日恒指再跌五百點，輸錢股民湧入專頁派嬲（口碑 -2）。'
+            }
+          },
+          {
+            id: 'broker_sponsor', label: '順水推舟接證券行贊助加播投資提示',
+            desc: `進帳贊助 ${money(chaCash)} · 口碑 +2`,
+            cost: 0, effects: { cash: chaCash, reputation: 2 },
+            feedback: `證券行大讚創意十足！進帳 ${money(chaCash)}。`
+          }
+        ], resolved: false
+      };
+
+    case 'dse_exam_quote':
+      return {
+        id, day: gameDay, type: 'dse_exam_quote', tag: '🎬 創作靈感',
+        title: `DSE 中文科模擬試卷竟然引用《${topShowTitle}》金句！`,
+        text: `全港多間中學模擬考試作文題目都引用咗《${topShowTitle}》嘅經典對白，家長教師一致讚好！`,
+        options: [
+          {
+            id: 'publish_book', label: '順勢出版《劇本金句賞析》兼送書畀中學',
+            desc: `印刷費 $40k · 口碑 +5、《${topShowTitle}》新鮮度 +15%、下套品質 +3`,
+            cost: 40000, effects: { reputation: 5, giftBoost: 3, programId: topShowId, programFreshness: 15 },
+            feedback: '電視台文化格調大升！口碑 +5、下套作品品質 +3！'
+          },
+          {
+            id: 'actor_cheer', label: `安排【${starActor.name}】拍片幫全港考生打氣`,
+            desc: `免費 · 【${starActor.name}】知名度 +4、熱度 +4`,
+            cost: 0, effects: { fans: 4, actorId: starActor.id, fame: 4 },
+            feedback: `中學生集體感動轉發！【${starActor.name}】知名度 +4！`
+          }
+        ], resolved: false
+      };
+
+    case 'studio_ghost':
+      return {
+        id, day: gameDay, type: 'studio_ghost', tag: '🎲 高風險賭局',
+        title: '四號錄影廠深夜鬧鬼傳聞，劇組集體唔敢加班',
+        text: '有場務聲稱半夜三點喺四號廠見到「古裝女影」自己開著射燈，全組嚇到唔敢拍夜班！',
+        options: [
+          {
+            id: 'ghost_live', label: '🎲 順勢開一場《深夜探靈直播》順便做宣傳',
+            desc: '製作費 $30k · 65% 破紀錄收視 +3、話題 +28；35% 原來係保安阿叔（口碑 -1）',
+            cost: 30000,
+            gamble: {
+              chance: 0.65,
+              winEffects: { fans: 7, programId: topShowId, programRating: 3, programBuzz: 28 },
+              winFeedback: `👻 直播間突破廿萬人一齊嚇到叫！《${topShowTitle}》話題暴衝 +28！`,
+              loseEffects: { reputation: -1 },
+              loseFeedback: '🔦 鏡頭影到原來係夜更保安試著古裝戲服打卡，全場爆笑（口碑 -1）。'
+            }
+          },
+          {
+            id: 'roast_pig', label: '請師傅切燒豬拜神派利是定軍心',
+            desc: '花費 $30k · 下一套節目品質 +4、口碑 +2',
+            cost: 30000, effects: { giftBoost: 4, reputation: 2 },
+            feedback: '切完燒豬全組士氣高漲！下一套作品品質 +4。'
+          }
+        ], resolved: false
+      };
+
+    case 'subtitle_typo':
+      return {
+        id, day: gameDay, type: 'subtitle_typo', tag: '🔥 網絡熱話',
+        title: `字幕組手殘打錯字，《${topShowTitle}》悲情戲變全城笑彈`,
+        text: `昨晚生離死別高潮戲，字幕將「我永遠愛你」打錯做「我永遠愛麵」，截圖喺網上瘋傳！`,
+        options: [
+          {
+            id: 'noodle_collab', label: '順勢搵杯麵品牌抽水賣聯乘廣告！',
+            desc: `進帳廣告費 ${money(ostCash)} · 《${topShowTitle}》話題 +16`,
+            cost: 0, effects: { cash: ostCash, programId: topShowId, programBuzz: 16 },
+            feedback: `「我永遠愛麵！」杯麵商連夜簽約落廣告，進帳 ${money(ostCash)}！`
+          },
+          {
+            id: 'apologize_fix', label: '連夜修正並請字幕組食宵夜致謝',
+            desc: '花費 $10k · 口碑 +3、下一套節目品質 +2',
+            cost: 10000, effects: { reputation: 3, giftBoost: 2 },
+            feedback: '認真修正仲體恤幕後員工，網民大讚人性化！口碑 +3。'
+          }
+        ], resolved: false
+      };
+
+    case 'actor_pet_viral':
+      return {
+        id, day: gameDay, type: 'actor_pet_viral', tag: '🌟 藝人八卦',
+        title: `【${starActor.name}】帶隻柴犬探班，結果隻狗仲紅過主角`,
+        text: `片場花絮入面【${starActor.name}】隻肥柴犬搶晒鏡，網民留言要求開套《柴犬探長》畀隻狗做主角！`,
+        options: [
+          {
+            id: 'pet_endorsement', label: '幫人寵一齊接高級寵物糧代言！',
+            desc: `進帳代言費 ${money(chaCash)} · 【${starActor.name}】知名度 +4`,
+            cost: 0, effects: { cash: chaCash, actorId: starActor.id, fame: 4 },
+            feedback: `狗仔帶旺主人！【${starActor.name}】知名度 +4，進帳 ${money(chaCash)}！`
+          },
+          {
+            id: 'pet_cameo', label: `加場畀隻柴犬喺《${topShowTitle}》客串彩蛋`,
+            desc: `免費 · 《${topShowTitle}》新鮮度 +14%、收視 +2`,
+            cost: 0, effects: { fans: 4, programId: topShowId, programFreshness: 14, programRating: 2 },
+            feedback: `觀眾晚晚數柴犬出場幾秒，《${topShowTitle}》新鮮度 +14%、收視 +2！`
+          }
+        ], resolved: false
+      };
+
+    case 'script_leak':
+      return {
+        id, day: gameDay, type: 'script_leak', tag: '⚠️ 危機公關',
+        title: `旺角二手書店驚現《${topShowTitle}》大結局劇本影印本！`,
+        text: `有劇迷喺旺角買二手書時竟然夾住幾頁疑似《${topShowTitle}》結局劇本，劇透隨時滿天飛！`,
+        options: [
+          {
+            id: 'alt_ending', label: '連夜加拍「隱藏真結局」反將劇透一軍！',
+            desc: `補拍費 $100k · 《${topShowTitle}》收視 +5、話題 +25`,
+            cost: 100000, effects: { programId: topShowId, programRating: 5, programBuzz: 25 },
+            feedback: `大結局反轉再反轉，睇過劇透嘅觀眾全部嚇呆！《${topShowTitle}》收視暴升 +5！`
+          },
+          {
+            id: 'decoy_claim', label: '微笑回應：「嗰份只係三份假劇本之一」',
+            desc: `免費 · 《${topShowTitle}》話題 +14、口碑 +2`,
+            cost: 0, effects: { reputation: 2, programId: topShowId, programBuzz: 14 },
+            feedback: '高招煙幕彈令觀眾更加想追到大結局，話題 +14！'
+          }
+        ], resolved: false
+      };
+
+    case 'overseas_diaspora':
+      return {
+        id, day: gameDay, type: 'overseas_diaspora', tag: '💰 商業合作',
+        title: `英國／加拿大港人社群通宵追睇《${topShowTitle}》`,
+        text: `海外港人論壇瘋狂討論《${topShowTitle}》，當地華人電視網急電要求購買海外同步轉播授權！`,
+        options: [
+          {
+            id: 'sell_diaspora', label: `簽訂海外同步轉播授權（${money(streamingCash)}）`,
+            desc: `即時進帳 ${money(streamingCash)} · 口碑 +3、《${topShowTitle}》話題 +15`,
+            cost: 0, effects: { cash: streamingCash, reputation: 3, programId: topShowId, programBuzz: 15 },
+            feedback: `全球港人同聲同氣齊追劇！進帳 ${money(streamingCash)}，口碑 +3！`
+          },
+          {
+            id: 'overseas_fanmeet', label: `安排【${starActor.name}】連線海外直播謝票`,
+            desc: `花費 $20k · 【${starActor.name}】知名度 +5、熱度 +5`,
+            cost: 20000, effects: { fans: 5, actorId: starActor.id, fame: 5 },
+            feedback: `曼徹斯特同多倫多粉絲齊刷刷留言！【${starActor.name}】知名度 +5！`
+          }
+        ], resolved: false
+      };
+
+    case 'deepfake_scam':
+      return {
+        id, day: gameDay, type: 'deepfake_scam', tag: '⚠️ 危機公關',
+        title: `不法分子用 AI 換臉冒認【${starActor.name}】賣假保健品`,
+        text: `社交平台出現大量 AI 深偽廣告，冒認【${starActor.name}】推銷來歷不明藥丸，唔少長者險些中招！`,
+        options: [
+          {
+            id: 'anti_scam', label: '聯同警方拍防騙特輯兼出律師信追究',
+            desc: `法律費 $60k · 口碑 +5、【${starActor.name}】知名度 +4`,
+            cost: 60000, effects: { reputation: 5, actorId: starActor.id, fame: 4 },
+            feedback: `防騙短片全港廣傳，街坊大讚良心電視台！口碑 +5、【${starActor.name}】知名度 +4！`
+          },
+          {
+            id: 'quick_notice', label: '黃金時段加插走馬燈澄清聲明',
+            desc: '免費 · 口碑 +2',
+            cost: 0, effects: { reputation: 2 },
+            feedback: '及時提醒長者免受騙，口碑 +2。'
+          }
+        ], resolved: false
+      };
+
+    case 'taxi_survey':
+      return {
+        id, day: gameDay, type: 'taxi_survey', tag: '🔥 網絡熱話',
+        title: `全港的士司機公投：《${topShowTitle}》係夜更最愛！`,
+        text: `的士商會調查顯示，超過七成夜更司機等客時都用手機追睇我台《${topShowTitle}》！`,
+        options: [
+          {
+            id: 'taxi_ads', label: '順勢包起百部的士車身廣告兼派免費咖啡券',
+            desc: `宣傳費 $60k · 《${topShowTitle}》收視 +3、新鮮度 +12%`,
+            cost: 60000, effects: { fans: 5, programId: topShowId, programRating: 3, programFreshness: 12 },
+            feedback: `全港大街小巷都見到《${topShowTitle}》的士巡遊！收視 +3、新鮮度 +12%！`
+          },
+          {
+            id: 'taxi_doc', label: '取材司機真實故事，啟發下一套貼地節目',
+            desc: '免費 · 下一套節目品質 +4、鎖定「懷舊香港」題材',
+            cost: 0, effects: { giftBoost: 4, audienceBrief: '懷舊香港' },
+            feedback: '司機大佬爆出無數精彩都市傳說，下一套作品品質 +4！'
+          }
+        ], resolved: false
+      };
+
+    case 'canteen_auntie':
+      return {
+        id, day: gameDay, type: 'canteen_auntie', tag: '🔥 網絡熱話',
+        title: '電視城飯堂「紅姐」客串一句對白意外爆紅！',
+        text: `拍攝臨時唔夠臨記，拉咗飯堂收銀「紅姐」客串講咗句「靚仔，唔好發夢啦」，網民讚佢演技屌打小鮮肉！`,
+        options: [
+          {
+            id: 'promote_auntie', label: '加戲份兼封大利是請紅姐做常駐彩蛋！',
+            desc: `利是 $20k · 《${topShowTitle}》話題 +20、新鮮度 +15%`,
+            cost: 20000, effects: { fans: 5, programId: topShowId, programBuzz: 20, programFreshness: 15 },
+            feedback: `紅姐成為新一代「電視城吉祥物」，《${topShowTitle}》新鮮度 +15%、話題 +20！`
+          },
+          {
+            id: 'canteen_vlog', label: '拍條「電視城飯堂美食巡禮」放上網',
+            desc: '免費 · 口碑 +3、熱度 +3',
+            cost: 0, effects: { reputation: 3, fans: 3 },
+            feedback: '觀眾睇到流晒口水，大讚電視台氣氛溫馨！口碑 +3。'
+          }
+        ], resolved: false
+      };
+
+    case 'michelin_collab':
+      return {
+        id, day: gameDay, type: 'michelin_collab', tag: '💰 商業合作',
+        title: '米芝蓮三星名廚主動上門傾合作拍飲食節目',
+        text: '中環星級名廚欣賞我台製作質素，願意自帶高級食材同品牌贊助合作拍新一輯美食節目！',
+        options: [
+          {
+            id: 'take_food_deal', label: `簽約合作！收取冠名費並鎖定「飲食」題材`,
+            desc: `即時進帳 ${money(mallCash)} · 下套「飲食」節目獲加成、品質 +4`,
+            cost: 0, effects: { cash: mallCash, audienceBrief: '飲食', giftBoost: 4 },
+            feedback: `星級廚神加持！進帳 ${money(mallCash)}，下套作品品質 +4！`
+          },
+          {
+            id: 'cater_crew', label: '邀請名廚先幫全體劇組煮一餐米芝蓮慶功宴',
+            desc: `免費 · 【${starActor.name}】體力 +20、下套節目品質 +3`,
+            cost: 0, effects: { actorId: starActor.id, stamina: 20, giftBoost: 3 },
+            feedback: `全廠上下食到舔舔脷，【${starActor.name}】體力大幅恢復 +20！`
+          }
+        ], resolved: false
+      };
+
+    case 'mtr_ad_takeover':
+      return {
+        id, day: gameDay, type: 'mtr_ad_takeover', tag: '💰 商業合作',
+        title: `港鐵金鐘轉車站釋出黃金廣告位，力邀宣傳《${topShowTitle}》`,
+        text: `港鐵廣告部臨時有大客退場，以半價優惠問我台要唔要包起成條金鐘轉車大堂牆身宣傳《${topShowTitle}》！`,
+        options: [
+          {
+            id: 'buy_mtr_wall', label: '豪氣包場！打造沉浸式打卡隧道',
+            desc: `優惠價 $120k · 《${topShowTitle}》收視 +4、話題 +24、新鮮度 +10%`,
+            cost: 120000, effects: { programId: topShowId, programRating: 4, programBuzz: 24, programFreshness: 10 },
+            feedback: `返工放工幾十萬人日日經過打卡，《${topShowTitle}》收視飆升 +4！`
+          },
+          {
+            id: 'skip_mtr', label: '慳返廣告費，轉做網上精準投放',
+            desc: `免費 · 《${topShowTitle}》話題 +8`,
+            cost: 0, effects: { programId: topShowId, programBuzz: 8 },
+            feedback: '精打細算守住現金流，網上自然流量依然穩定 +8。'
+          }
+        ], resolved: false
+      };
+
+    case 'concert_surprise':
+      return {
+        id, day: gameDay, type: 'concert_surprise', tag: '🌟 藝人八卦',
+        title: `紅館天王演唱會嘉賓臨時甩底，急 call【${starActor.name}】救場！`,
+        text: `今晚紅館演唱會特別嘉賓突然失聲，主辦方火速致電，想借【${starActor.name}】壓軸登台合唱！`,
+        options: [
+          {
+            id: 'send_star', label: `即刻放人救場！順便攞埋獨家花絮播映權`,
+            desc: `進帳出場費 ${money(chaCash)} · 【${starActor.name}】知名度 +6（體力 -12）`,
+            cost: 0, effects: { cash: chaCash, actorId: starActor.id, fame: 6, stamina: -12 },
+            feedback: `全場萬人尖叫！【${starActor.name}】一唱封神，知名度暴升 +6！`
+          },
+          {
+            id: 'rest_star', label: '婉拒救場，堅持留返體力拍自家大劇',
+            desc: `免費 · 【${starActor.name}】體力 +10、下套節目品質 +2`,
+            cost: 0, effects: { actorId: starActor.id, stamina: 10, giftBoost: 2 },
+            feedback: `【${starActor.name}】養精蓄銳投入拍攝，體力 +10！`
+          }
+        ], resolved: false
+      };
+
+    case 'vhs_auction':
+      return {
+        id, day: gameDay, type: 'vhs_auction', tag: '💰 商業合作',
+        title: '國際拍賣行高價競投我台珍藏舊戲服與母帶',
+        text: '著名拍賣行籌辦「香港影視黃金時代」專場，開價收購我台倉庫封塵多年嘅經典戲服同黑膠母帶！',
+        options: [
+          {
+            id: 'sell_archive', label: `高價拍賣珍藏品套現（${money(mallCash)}）`,
+            desc: `即時進帳 ${money(mallCash)} · 清理倉存`,
+            cost: 0, effects: { cash: mallCash },
+            feedback: `經典戲服以破紀錄成交價落槌！進帳 ${money(mallCash)}。`
+          },
+          {
+            id: 'donate_museum', label: '免費借予香港文化博物館作公開展覽',
+            desc: '免費 · 口碑 +5、熱度 +4、下套作品品質 +2',
+            cost: 0, effects: { reputation: 5, fans: 4, giftBoost: 2 },
+            feedback: '展覽大排長龍，市民重溫經典對電視台好感度爆燈！口碑 +5。'
+          }
+        ], resolved: false
+      };
+
+    case 'rival_delay':
+      return {
+        id, day: gameDay, type: 'rival_delay', tag: '🔥 網絡熱話',
+        title: `${rivalName} 重頭劇後期甩期，下週黃金檔焗住播舊片！`,
+        text: `業內猛料：${rivalName} 原定壓軸大劇特效趕唔切出街，被迫臨時抽起改播舊劇，黃金檔出現真空期！`,
+        options: [
+          {
+            id: 'blitz_promo', label: `趁佢病攞佢命！重金狂賣《${topShowTitle}》搶客廣告`,
+            desc: `宣傳費 $90k · 《${topShowTitle}》收視 +5、話題 +20`,
+            cost: 90000, effects: { programId: topShowId, programRating: 5, programBuzz: 20, fans: 4 },
+            feedback: `精準狙擊空檔！大批對台觀眾過檔追睇《${topShowTitle}》，收視 +5！`
+          },
+          {
+            id: 'boost_flop', label: `順勢推一把我台冷門作《${flopShowTitle}》翻身`,
+            desc: `宣傳費 $40k · 《${flopShowTitle}》收視 +4、新鮮度 +15%`,
+            cost: 40000, effects: { programId: flopShowId, programRating: 4, programFreshness: 15 },
+            feedback: `冇咗強敵夾擊，《${flopShowTitle}》成功吸納新觀眾，收視 +4！`
+          }
+        ], resolved: false
+      };
+
+    case 'indie_director':
+      return {
+        id, day: gameDay, type: 'indie_director', tag: '🎬 創作靈感',
+        title: '金像獎新晉鬼才導演帶住破格劇本敲門自薦',
+        text: '剛奪得電影節大獎嘅年輕導演話電視界先有最大創作空間，願意減片酬同我台合作！',
+        options: [
+          {
+            id: 'fund_indie', label: '全力支持！撥出獨立創作基金拍板合作',
+            desc: '資金 $120k · 下一套自製節目品質 +7、口碑 +3',
+            cost: 120000, effects: { giftBoost: 7, reputation: 3 },
+            feedback: '電影級運鏡同節奏注入電視劇！下一套作品品質暴升 +7！'
+          },
+          {
+            id: 'workshop', label: '先請佢幫台內導演同編劇開大師班',
+            desc: '講師費 $30k · 下一套節目品質 +3',
+            cost: 30000, effects: { giftBoost: 3 },
+            feedback: '製作團隊獲益良多，下一套作品品質 +3。'
+          }
+        ], resolved: false
+      };
+
+    case 'esports_crossover':
+      return {
+        id, day: gameDay, type: 'esports_crossover', tag: '🎲 高風險賭局',
+        title: `本地電競戰隊邀【${starActor.name}】合辦「藝人對決電競夜」`,
+        text: `人氣電競隊提出跨界聯乘直播，搵【${starActor.name}】同職業選手打表演賽，爭奪年輕 Z 世代觀眾！`,
+        options: [
+          {
+            id: 'esports_gamble', label: '🎲 全力開直播打表演賽（賭年輕市場）',
+            desc: '製作費 $40k · 70% 破圈大爆知名度 +6、熱度 +7；30% 零比十慘敗被笑（體力 -10）',
+            cost: 40000,
+            gamble: {
+              chance: 0.7,
+              winEffects: { fans: 7, actorId: starActor.id, fame: 6, programId: topShowId, programBuzz: 18 },
+              winFeedback: `🎮 【${starActor.name}】爆冷反殺職業選手！全網剪片洗版，知名度 +6、話題 +18！`,
+              loseEffects: { actorId: starActor.id, stamina: -10, fans: 2 },
+              loseFeedback: `😅 被職業選手零封，但【${starActor.name}】慘叫表情意外好笑（體力 -10、熱度 +2）。`
+            }
+          },
+          {
+            id: 'sponsor_cut', label: '賣出轉播時段收電競贊助費',
+            desc: `進帳贊助 ${money(ostCash)} · 熱度 +3`,
+            cost: 0, effects: { cash: ostCash, fans: 3 },
+            feedback: `穩賺電競品牌贊助 ${money(ostCash)}，兼吸納年輕觀眾！`
+          }
+        ], resolved: false
+      };
+
+    case 'typhoon_roof_leak':
+      return {
+        id, day: gameDay, type: 'typhoon_roof_leak', tag: '⚠️ 危機公關',
+        title: '黑色暴雨襲港：一號廠天花漏水浸濕一半布景！',
+        text: '連場暴雨令一號錄影廠屋頂滲水，搭建緊嘅古裝布景變咗「水簾洞」，急需決定點處理！',
+        options: [
+          {
+            id: 'rain_scene', label: '將計就計！即場改劇本加拍「暴雨決戰」名場面',
+            desc: '防水補強 $40k · 下一套節目品質 +5、話題感十足',
+            cost: 40000, effects: { giftBoost: 5, fans: 4 },
+            feedback: '真雨實景拍出史詩級畫面，劇組讚你臨危不亂！下套品質 +5！'
+          },
+          {
+            id: 'full_repair', label: '全面停工搶修並升級廠房排水',
+            desc: '維修費 $80k · 口碑 +3、下套品質 +2',
+            cost: 80000, effects: { reputation: 3, giftBoost: 2 },
+            feedback: '徹底根治漏水隱患，員工安全感大增！口碑 +3。'
+          }
+        ], resolved: false
+      };
+
+    case 'charity_stunt':
+      return {
+        id, day: gameDay, type: 'charity_stunt', tag: '🎲 高風險賭局',
+        title: '慈善機構邀請搞「24 小時唔瞓覺馬拉松直播籌款」',
+        text: `全港慈善總會想同我台合作搞破格 24 小時馬拉松直播，由【${starActor.name}】輪流接力籌款！`,
+        options: [
+          {
+            id: 'marathon_live', label: '🎲 拍板搞 24 小時不間斷直播！（賭全城熱潮）',
+            desc: '統籌費 $60k · 75% 破紀錄籌款口碑 +6、知名度 +5；25% 凌晨冷場（體力 -15）',
+            cost: 60000,
+            gamble: {
+              chance: 0.75,
+              winEffects: { reputation: 6, fans: 6, actorId: starActor.id, fame: 5, programId: topShowId, programRating: 2 },
+              winFeedback: `💖 全城通宵打電話捐款破億！【${starActor.name}】知名度 +5、口碑 +6！`,
+              loseEffects: { actorId: starActor.id, stamina: -15, reputation: 2 },
+              loseFeedback: `😴 凌晨四點主持集體釣魚，但誠意搭救（口碑 +2、體力 -15）。`
+            }
+          },
+          {
+            id: 'direct_donate', label: '直接以電視台名義捐款兼播公益短片',
+            desc: '捐款 $100k · 穩陣口碑 +5',
+            cost: 100000, effects: { reputation: 5 },
+            feedback: '善款惠及基層，電視台正面形象深入民心！口碑 +5。'
+          }
+        ], resolved: false
+      };
+
+    case 'youtube_react':
+      return {
+        id, day: gameDay, type: 'youtube_react', tag: '🔥 網絡熱話',
+        title: `外國百萬 YouTuber 拍片狂讚《${topShowTitle}》運鏡神級`,
+        text: `歐美影評界百萬訂閱頻道分析《${topShowTitle}》長鏡頭，稱讚「港劇美學全面復興」，影片突破三百萬觀看！`,
+        options: [
+          {
+            id: 'eng_sub', label: '火速補齊英文字幕兼授權官方精選片段',
+            desc: `翻譯費 $30k · 《${topShowTitle}》話題 +25、收視 +3、口碑 +3`,
+            cost: 30000, effects: { reputation: 3, programId: topShowId, programBuzz: 25, programRating: 3 },
+            feedback: `海外劇迷湧入留言求續集，《${topShowTitle}》威震國際！收視 +3、話題 +25！`
+          },
+          {
+            id: 'collab_interview', label: '邀請該影評人飛來香港探班拍對談特輯',
+            desc: `機票住宿 $50k · 下一套節目品質 +4、熱度 +5`,
+            cost: 50000, effects: { giftBoost: 4, fans: 5 },
+            feedback: '中西影視交流火花四濺，製作團隊靈感爆發！下套品質 +4！'
+          }
+        ], resolved: false
+      };
+
+    case 'cantonese_slang':
+      return {
+        id, day: gameDay, type: 'cantonese_slang', tag: '🔥 網絡熱話',
+        title: `大學語言學系將《${topShowTitle}》金句收入「年度香港潮語」`,
+        text: `本地大學發表年度廣東話報告，我台《${topShowTitle}》角色口頭禪高票當選全年最具代表性潮語！`,
+        options: [
+          {
+            id: 'slang_tee', label: '聯乘本地潮牌推出金句 Tee 與環保袋',
+            desc: `進帳分紅 ${money(ostCash)} · 《${topShowTitle}》新鮮度 +12%`,
+            cost: 0, effects: { cash: ostCash, programId: topShowId, programFreshness: 12 },
+            feedback: `潮流單品開賣即斷碼！進帳 ${money(ostCash)}，新鮮度 +12%！`
+          },
+          {
+            id: 'dialect_award', label: '頒發「最佳對白獎」予編劇組激勵士氣',
+            desc: '獎金 $20k · 下一套節目品質 +4、口碑 +3',
+            cost: 20000, effects: { giftBoost: 4, reputation: 3 },
+            feedback: '編劇組士氣爆棚，誓言寫出更貼地金句！下套品質 +4！'
+          }
+        ], resolved: false
+      };
+
+    case 'retro_night':
+      return {
+        id, day: gameDay, type: 'retro_night', tag: '📣 劇迷應援',
+        title: '網民發起「一人一套最掛住嘅港劇」懷舊熱潮',
+        text: `全港討論區掀起 90 年代至千禧年代港劇回憶殺，大批網民敲碗想睇重溫同復古題材新作！`,
+        options: [
+          {
+            id: 'refresh_show', label: `推出《${flopShowTitle}》導演剪輯懷舊彩蛋版`,
+            desc: `剪輯費 $25k · 《${flopShowTitle}》新鮮度 +20%、收視 +3`,
+            cost: 25000, effects: { programId: flopShowId, programFreshness: 20, programRating: 3 },
+            feedback: `懷舊濾鏡加未曝光片段成功翻紅，《${flopShowTitle}》新鮮度 +20%、收視 +3！`
+          },
+          {
+            id: 'retro_brief', label: '順勢籌備下一套「懷舊香港」重頭製作',
+            desc: '免費 · 鎖定「懷舊香港」題材加成、下套品質 +3',
+            cost: 0, effects: { audienceBrief: '懷舊香港', giftBoost: 3 },
+            feedback: '鎖定全城懷舊風潮，下套相關題材作品將獲雙重加成！'
+          }
+        ], resolved: false
+      };
+
+    case 'ad_bidding_war':
+      return {
+        id, day: gameDay, type: 'ad_bidding_war', tag: '💰 商業合作',
+        title: `兩大飲品巨頭爭奪《${topShowTitle}》壓軸冠名權開出天價！`,
+        text: `可樂同檸檬茶兩大飲品品牌為咗搶奪《${topShowTitle}》大結局獨家冠名，主動抬價競投！`,
+        options: [
+          {
+            id: 'highest_bid', label: `價高者得！簽下天價獨家冠名（${money(streamingCash)}）`,
+            desc: `即時進帳 ${money(streamingCash)} · 現金大增`,
+            cost: 0, effects: { cash: streamingCash },
+            feedback: `商業部開香檳慶祝！天價冠名費 ${money(streamingCash)} 即時到帳！`
+          },
+          {
+            id: 'co_sponsor', label: '兩邊一齊接並搞「全港抽獎送汽水」益觀眾',
+            desc: `進帳 ${money(mallCash)} · 《${topShowTitle}》收視 +2、熱度 +5`,
+            cost: 0, effects: { cash: mallCash, fans: 5, programId: topShowId, programRating: 2 },
+            feedback: `觀眾邊飲邊追劇皆大歡喜！進帳 ${money(mallCash)}，收視 +2！`
           }
         ], resolved: false
       };
